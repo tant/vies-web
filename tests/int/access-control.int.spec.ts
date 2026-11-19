@@ -17,7 +17,7 @@ describe('publishedOnly access control', () => {
       collection: 'products',
       data: {
         name: '__test_published_product__',
-        slug: '__test-published-product__',
+        slug: 'test-ac-published-product',
         _status: 'published',
       },
     })
@@ -28,7 +28,7 @@ describe('publishedOnly access control', () => {
       collection: 'products',
       data: {
         name: '__test_draft_product__',
-        slug: '__test-draft-product__',
+        slug: 'test-ac-draft-product',
         _status: 'draft',
       },
     })
@@ -42,17 +42,19 @@ describe('publishedOnly access control', () => {
   })
 
   it('anonymous query returns only published products', async () => {
-    // Local API without user context simulates anonymous access
+    // Local API bỏ qua quyền theo mặc định; tắt overrideAccess, không truyền user
+    // để mô phỏng người xem ẩn danh
     const result = await payload.find({
       collection: 'products',
       where: {
-        slug: { in: ['__test-published-product__', '__test-draft-product__'] },
+        slug: { in: ['test-ac-published-product', 'test-ac-draft-product'] },
       },
+      overrideAccess: false,
     })
 
     const slugs = result.docs.map((doc) => doc.slug)
-    expect(slugs).toContain('__test-published-product__')
-    expect(slugs).not.toContain('__test-draft-product__')
+    expect(slugs).toContain('test-ac-published-product')
+    expect(slugs).not.toContain('test-ac-draft-product')
   })
 
   it('authenticated query returns both published and draft products', async () => {
@@ -60,13 +62,13 @@ describe('publishedOnly access control', () => {
     const result = await payload.find({
       collection: 'products',
       where: {
-        slug: { in: ['__test-published-product__', '__test-draft-product__'] },
+        slug: { in: ['test-ac-published-product', 'test-ac-draft-product'] },
       },
       overrideAccess: true,
     })
 
     const slugs = result.docs.map((doc) => doc.slug)
-    expect(slugs).toContain('__test-published-product__')
-    expect(slugs).toContain('__test-draft-product__')
+    expect(slugs).toContain('test-ac-published-product')
+    expect(slugs).toContain('test-ac-draft-product')
   })
 })
