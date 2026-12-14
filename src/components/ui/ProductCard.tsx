@@ -27,7 +27,7 @@ export function ProductCard({ product, locale, priority = false }: ProductCardPr
   let brandName: string | null = null
   let firstMediaImage: MediaType | null = null
   let preProcessedImageUrl: string | null = null
-  let imageAlt: string = product.name
+  const imageAlt: string = product.name
 
   if (isFullProduct(product)) {
     // Full Product type - extract from nested structures

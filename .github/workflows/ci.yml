@@ -40,9 +40,10 @@ jobs:
         run: corepack enable
       - name: Cai goi
         run: pnpm install --frozen-lockfile
-      # Chỉ typecheck. `pnpm lint` đang hỏng sẵn (typescript-eslint 8.x chưa
-      # hỗ trợ TypeScript 7), còn cả bốn bài trong tests/int gọi getPayload()
-      # nên cần Postgres thật — hai việc đó theo ticket riêng.
+      # Lint + typecheck. tests/int gọi getPayload() nên cần Postgres thật —
+      # bộ test đó theo ticket riêng.
+      - name: Kiem lint
+        run: pnpm run lint
       - name: Kiem kieu
         run: pnpm exec tsc --noEmit
 

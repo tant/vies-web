@@ -18,7 +18,6 @@ export type RssChannel = {
 // Bỏ ký tự điều khiển không hợp lệ trong XML 1.0, rồi thoát 5 ký tự đặc biệt.
 export function escapeXml(s: string): string {
   return s
-    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
