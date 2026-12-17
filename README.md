@@ -30,6 +30,21 @@ docker compose up
 # - Admin: http://localhost:3000/admin
 ```
 
+### Environment Variables for Local Development
+
+Copy `.env.example` to `.env`:
+
+```bash
+cp .env.example .env
+```
+
+Update these values in `.env` (generate a secret with `openssl rand -hex 32`):
+
+```env
+DATABASE_URL=postgresql://vies:vies_dev@localhost:5432/vies
+PAYLOAD_SECRET=<generated-secret>
+```
+
 ### Local Development (không Docker)
 
 ```bash
@@ -41,15 +56,6 @@ docker compose up postgres -d
 
 # Run development server
 pnpm dev
-```
-
-### Environment Variables
-
-Copy `.env.example` to `.env` and update values:
-
-```env
-DATABASE_URL=postgresql://vies:vies_dev@localhost:5432/vies
-PAYLOAD_SECRET=your-secret-key
 ```
 
 ## Project Structure
