@@ -115,6 +115,19 @@ export default async function ProductsPage({ params, searchParams }: Props) {
       name: product.name,
       slug: product.slug,
       sku: product.sku || null,
+      categories:
+        product.categories?.map((category) =>
+          typeof category === 'object'
+            ? {
+                id: category.id,
+                name: category.name,
+                parent:
+                  typeof category.parent === 'object'
+                    ? (category.parent?.id ?? null)
+                    : category.parent,
+              }
+            : category,
+        ) ?? [],
       brand: productBrand ? { name: productBrand.name } : null,
       image: firstImage?.sizes?.thumbnail
         ? { url: firstImage.sizes.thumbnail.url || '', alt: firstImage.alt || '' }
