@@ -1,6 +1,30 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { GET } from '@/app/(frontend)/api/search-page/route'
 import { NextRequest } from 'next/server'
+
+vi.mock('@/payload.config', () => ({ default: {} }))
+const { find } = vi.hoisted(() => ({
+  find: vi.fn(async () => ({
+    docs: [
+      {
+        id: 1,
+        name: 'Bearing 6205-Z',
+        slug: 'bearing',
+        sku: '6205-Z',
+        categories: [
+          { id: 2, name: 'Child', parent: 1 },
+          { id: 1, name: 'Root', parent: null },
+        ],
+        images: [],
+      },
+      { id: 2, name: 'Other', slug: 'other', images: [] },
+    ],
+    totalDocs: 2,
+    hasNextPage: false,
+    nextPage: null,
+  })),
+}))
+vi.mock('payload', () => ({ getPayload: vi.fn(async () => ({ find })) }))
 
 function makeSearchPageRequest(params: Record<string, string>): NextRequest {
   const url = new URL('http://localhost:3000/api/search-page')
@@ -121,4 +145,17 @@ describe('Search Page API - Route handler', () => {
     const data = await response.json()
     expect(data.results).toBeInstanceOf(Array)
   })
+})
+
+it.each(['vi', 'en'])('preserves category order and API name for %s', async (locale) => {
+  const response = await GET(makeSearchPageRequest({ q: 'Bearing', locale, page: '2' }))
+  const data = await response.json()
+  expect(data.results[0].categories).toEqual([
+    { id: 2, name: 'Child', parent: 1 },
+    { id: 1, name: 'Root', parent: null },
+  ])
+  expect(data.results[1].categories).toEqual([])
+  expect(data.results[0].name).toBe('Bearing 6205-Z')
+  expect(data.results[0].image).toBeNull()
+  expect(find).toHaveBeenLastCalledWith(expect.objectContaining({ locale, page: 2, depth: 1 }))
 })

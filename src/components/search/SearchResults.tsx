@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/Button'
-import { ProductCard } from '@/components/ui/ProductCard'
+import { ProductCard, type ProductCardData } from '@/components/ui/ProductCard'
 import { LoadingSpinner } from '@/components/layout/icons'
 import { cn } from '@/lib/utils'
 
@@ -11,6 +11,7 @@ interface ProductResult {
   id: number
   name: string
   slug: string
+  categories?: ProductCardData['categories']
   sku: string | null
   brand: { id: number; name: string } | null
   image: { url: string; alt?: string } | null
