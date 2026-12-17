@@ -63,7 +63,7 @@ export function ProductCard({ product, locale, priority = false }: ProductCardPr
 
   return (
     <article className="bg-surface p-md rounded-lg border border-border overflow-hidden group hover:border-primary transition-colors duration-200">
-      <Link href={`/${locale}/product/${product.slug}`} className="block h-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
+      <Link href={`/${locale}/product/${product.slug}`} className="block h-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
         {/* Image */}
         <div className="aspect-[4/3] rounded-md bg-bg-alt flex items-center justify-center relative overflow-hidden">
           {firstMediaImage ? (
