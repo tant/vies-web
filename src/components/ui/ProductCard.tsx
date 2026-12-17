@@ -62,10 +62,10 @@ export function ProductCard({ product, locale, priority = false }: ProductCardPr
     (isEnglish ? 'Product being updated' : 'Sản phẩm đang cập nhật')
 
   return (
-    <article className="bg-white p-[10px] rounded-[22px] border border-[#dbe3ea] overflow-hidden group">
-      <Link href={`/${locale}/product/${product.slug}`} className="block">
+    <article className="bg-surface p-md rounded-lg border border-border overflow-hidden group hover:border-primary transition-colors duration-200">
+      <Link href={`/${locale}/product/${product.slug}`} className="block h-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
         {/* Image */}
-        <div className="aspect-[4/3] rounded-[14px] bg-[#f1f4f6] flex items-center justify-center relative overflow-hidden">
+        <div className="aspect-[4/3] rounded-md bg-bg-alt flex items-center justify-center relative overflow-hidden">
           {firstMediaImage ? (
             <Media
               resource={firstMediaImage}
@@ -93,12 +93,12 @@ export function ProductCard({ product, locale, priority = false }: ProductCardPr
         </div>
 
         {/* Content */}
-        <div className="px-[12px] pt-[19px] pb-[22px]">
-          <p className="text-[13px] text-[#647586] leading-[1.4] mb-[9px]">{categoryName}</p>
-          <h3 className="text-[30px] font-bold text-[#123b58] leading-[1.15] tracking-[-.025em] mb-[10px] [overflow-wrap:anywhere]">
+        <div className="pt-md">
+          <p className="text-sm text-text-muted leading-normal mb-sm">{categoryName}</p>
+          <h3 className="text-3xl font-bold text-primary leading-tight tracking-tight mb-sm [overflow-wrap:anywhere]">
             {sku || (isEnglish ? 'Being updated' : 'Đang cập nhật')}
           </h3>
-          <p className="text-[16px] font-normal text-[#142d42] leading-[1.6] [overflow-wrap:anywhere]">
+          <p className="text-base font-normal text-text leading-relaxed [overflow-wrap:anywhere]">
             {displayName}
           </p>
         </div>
