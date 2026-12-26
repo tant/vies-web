@@ -4,7 +4,7 @@ Mục tiêu: đồng bộ Node.js local, Docker development, CI và container pr
 26.15.1; giữ pnpm 12.29.0. Xác minh lại bản vá và tag Docker trước khi cài đặt.
 
 Chỉ thực hiện từng bước theo phạm vi đã được yêu cầu. Đã hoàn tất phần local
-của bước 1 và bước 2–3; chưa thực hiện bước 4–8.
+của bước 1 và bước 2–4; chưa thực hiện bước 5–8.
 
 ## 1. Ghi nhận trạng thái và tạo nhánh
 
@@ -68,23 +68,24 @@ Kiểm chứng bước 2–3:
 - pnpm cài thành công, đồng thời báo 3 package deprecated và vấn đề peer ở
   `@typescript/native`, `eslint`, `typescript`; chưa điều tra/sửa ngoài phạm vi.
 
-Chưa chạy build, integration test, E2E hay kiểm Docker; các bước này nằm phía sau.
+Tại thời điểm hoàn tất bước 2–3 chưa chạy build hay test runtime. Kết quả kiểm
+Docker bổ sung được ghi ở bước 4 bên dưới; integration test và E2E vẫn chưa chạy.
 
 Không xóa lockfile để xử lý lỗi cài đặt. `engines` mô tả yêu cầu phiên bản;
 mức độ cưỡng chế phụ thuộc cấu hình package manager.
 
 ## 4. Cập nhật Dockerfile
 
-- [ ] Kiểm tra tag bằng `docker manifest inspect node:26.15.1-alpine`.
-- [ ] Đổi base thành `FROM node:26.15.1-alpine AS base`.
-- [ ] Cập nhật comment đang nhắc bản vá Node 24.
-- [ ] Stage `deps`: thay lệnh Corepack bằng:
+- [x] Kiểm tra tag bằng `docker manifest inspect node:26.15.1-alpine`: thành công.
+- [x] Đổi base thành `FROM node:26.15.1-alpine AS base`.
+- [x] Cập nhật comment đang nhắc bản vá Node 24.
+- [x] Stage `deps`: thay lệnh Corepack bằng:
 
 ```dockerfile
 RUN npm install -g pnpm@12.29.0 && pnpm i --frozen-lockfile
 ```
 
-- [ ] Stage `builder`: thay lệnh Corepack bằng:
+- [x] Stage `builder`: thay lệnh Corepack bằng:
 
 ```dockerfile
 RUN npm install -g pnpm@12.29.0 && pnpm run build
@@ -92,6 +93,43 @@ RUN npm install -g pnpm@12.29.0 && pnpm run build
 
 Hai stage xuất phát riêng từ `base`, nên đều cần pnpm. Runner chỉ chạy
 `node server.js`, không cần cài pnpm. Node từ v25 không còn đóng gói Corepack.
+
+Đã commit và push bước 2–3 cùng kế hoạch tại `60718b8` lên
+`origin/chore/node-26`, sau khi bỏ `.nvmrc` theo yêu cầu. Thay đổi có sẵn của
+`@floating-ui/react` và `.gitignore` không nằm trong commit này.
+
+Bước 4 đã sửa Dockerfile và kiểm `git diff --check`; chưa commit/push phần
+này. CI và Compose vẫn dùng Node 24 cho tới bước 5, nên nhánh nâng cấp chưa
+sẵn sàng merge/deploy.
+
+### Kết quả kiểm thực tế Docker của bước 4
+
+- [x] Build `vies:node26` với `--pull`: thành công, exit 0; cài dependency với
+  `--frozen-lockfile`, Next production build và TypeScript trong build đều đạt.
+- [x] Node trong image: `v26.15.1`.
+- [x] `sharp` tạo PNG và resize từ 2×2 xuống 1×1 thành công, chạy bằng UID 1001.
+- [x] Khởi động image với PostgreSQL 16 tạm, network riêng, không dùng DB local
+  hiện có. Hai migration chạy thành công trên DB trống.
+- [x] HTTP `/vi` (redirect về `/`), `/admin`, `/api/products?limit=1` và
+  `/version.txt`: đều 200; API products trả mảng `docs` hợp lệ.
+- [x] Vân tay trong image khớp mã nguồn: `9ac2d79c7775a992`.
+- [x] Dọn container app, PostgreSQL, volume và network tạm sau kiểm; giữ image
+  `vies:node26` để kiểm tiếp.
+
+Repo chưa có `.dockerignore`, nên build dùng context tạm từ danh sách file
+Git theo dõi với nội dung working tree hiện tại, không đưa `.env`, `.git`,
+`node_modules` local hoặc các mockup chưa được theo dõi vào image. Context có
+thay đổi `@floating-ui/react` sẵn trong working tree, không phải checkout sạch
+của commit đã push.
+
+RAM trước build: 54%, trước chạy app: 49%; các lần đo trong build không vượt
+ngưỡng 85%. Log build: `/tmp/vies-node26-build.log`; log runtime:
+`/tmp/vies-node26-runtime.log`. Build có cảnh báo sẵn về `PAYLOAD_SECRET` qua
+ARG/ENV (lần kiểm này chỉ dùng giá trị giữ chỗ) và npm cảnh báo install scripts
+của pnpm; chúng không làm build thất bại. Runtime cảnh báo chưa có email adapter.
+
+Đây là kiểm build và HTTP cơ bản với DB trống, chưa kiểm đăng nhập, upload qua
+giao diện, dữ liệu thực, integration test hoặc E2E đầy đủ.
 
 ## 5. Cập nhật Compose, CI và README
 

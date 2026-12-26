@@ -1,8 +1,8 @@
 # Multi-stage Dockerfile for Next.js + PayloadCMS production deployment
 # Requires `output: 'standalone'` in next.config.mjs
 
-# Ghim bản vá bảo mật Node 21/10/2026 (SDO-316); tag trôi node:24-alpine dễ dùng lại base cũ trong cache.
-FROM node:24.22.1-alpine AS base
+# Ghim phiên bản Node để các stage dùng cùng bản và tránh cache của tag trôi.
+FROM node:26.15.1-alpine AS base
 
 # ---------------------------------------------------------------------------
 # Stage 1: Install dependencies
@@ -12,7 +12,7 @@ RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN corepack enable pnpm && pnpm i --frozen-lockfile
+RUN npm install -g pnpm@12.29.0 && pnpm i --frozen-lockfile
 
 # ---------------------------------------------------------------------------
 # Stage 2: Build the application
@@ -43,7 +43,7 @@ COPY . .
 # này sau khi triển khai. Xem scripts/van-tay.sh.
 RUN sh scripts/van-tay.sh > public/version.txt
 
-RUN corepack enable pnpm && pnpm run build
+RUN npm install -g pnpm@12.29.0 && pnpm run build
 
 # ---------------------------------------------------------------------------
 # Stage 3: Production runner
