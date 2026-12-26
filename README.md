@@ -47,12 +47,12 @@ PAYLOAD_SECRET=<generated-secret>
 
 ### Local Development (không Docker)
 
-Nếu dùng nvm, chọn Node trước khi cài pnpm. Repo không dùng `.nvmrc`.
+Nếu dùng nvm, chọn phiên bản Node trong `.nvmrc` trước khi cài pnpm.
 
 ```bash
 # Cài Node nếu máy chưa có, rồi chọn phiên bản
-nvm install 26.15.1
-nvm use 26.15.1
+nvm install
+nvm use
 npm install -g pnpm@12.29.0
 
 # Install dependencies

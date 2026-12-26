@@ -35,18 +35,19 @@ Không stash, reset, xóa hoặc commit các thay đổi này trong bước 1.
 
 ```bash
 nvm install 26.15.1
-nvm use 26.15.1
+nvm use
 npm install -g pnpm@12.29.0
 node --version
 pnpm --version
 ```
 
-- [x] Bỏ `.nvmrc` theo yêu cầu người dùng; tự chọn bằng `nvm use 26.15.1`.
+- [x] Thêm lại `.nvmrc` chứa `26.15.1` theo yêu cầu mới của người dùng;
+  chọn phiên bản bằng `nvm use` trong thư mục dự án.
 - [x] Giữ nguyên Node mặc định toàn máy để tránh ảnh hưởng dự án khác.
 
 Shell của phiên agent ban đầu vẫn chọn Node 24.9.0. Các lệnh cập nhật và
 typecheck ở bước 3 đã chạy với thư mục binary Node 26.15.1 đứng đầu `PATH`.
-Trong terminal khác, chạy `nvm use 26.15.1` rồi kiểm `node --version` trước khi tiếp tục.
+Trong terminal khác, chạy `nvm use` rồi kiểm `node --version` trước khi tiếp tục.
 
 ## 3. Cập nhật package.json và lockfile
 
