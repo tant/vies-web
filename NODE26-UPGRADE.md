@@ -4,7 +4,8 @@ Mục tiêu: đồng bộ Node.js local, Docker development, CI và container pr
 26.15.1; giữ pnpm 12.29.0. Xác minh lại bản vá và tag Docker trước khi cài đặt.
 
 Chỉ thực hiện từng bước theo phạm vi đã được yêu cầu. Đã hoàn tất phần local
-của bước 1 và bước 2–4; chưa thực hiện bước 5–8.
+của bước 1 và bước 2–5; đã kiểm Docker và HTTP cơ bản ở bước 4.
+Các phần kiểm còn lại của bước 6–8 chưa hoàn tất.
 
 ## 1. Ghi nhận trạng thái và tạo nhánh
 
@@ -98,9 +99,9 @@ Hai stage xuất phát riêng từ `base`, nên đều cần pnpm. Runner chỉ 
 `origin/chore/node-26`, sau khi bỏ `.nvmrc` theo yêu cầu. Thay đổi có sẵn của
 `@floating-ui/react` và `.gitignore` không nằm trong commit này.
 
-Bước 4 đã sửa Dockerfile và kiểm `git diff --check`; chưa commit/push phần
-này. CI và Compose vẫn dùng Node 24 cho tới bước 5, nên nhánh nâng cấp chưa
-sẵn sàng merge/deploy.
+Bước 4 đã commit và push tại `50c305b` lên `origin/chore/node-26`, gồm
+Dockerfile và kết quả kiểm thực tế. Cần hoàn tất các kiểm còn lại trước khi
+kết luận sẵn sàng merge/deploy.
 
 ### Kết quả kiểm thực tế Docker của bước 4
 
@@ -133,8 +134,8 @@ giao diện, dữ liệu thực, integration test hoặc E2E đầy đủ.
 
 ## 5. Cập nhật Compose, CI và README
 
-- [ ] `docker-compose.yml`: đổi image app thành `node:26.15.1-alpine`.
-- [ ] Thay command app bằng:
+- [x] `docker-compose.yml`: đổi image app thành `node:26.15.1-alpine`.
+- [x] Thay command app bằng:
 
 ```yaml
 command: >-
@@ -143,10 +144,42 @@ command: >-
   pnpm dev"
 ```
 
-- [ ] `.github/workflows/ci.yml`: đổi `node-version` thành `'26.15.1'`.
-- [ ] Thay bước `corepack enable` bằng `npm install -g pnpm@12.29.0`.
-- [ ] README: cập nhật yêu cầu Node 26.15.1 và pnpm 12.29.0, hướng dẫn chọn
+- [x] `.github/workflows/ci.yml`: đổi `node-version` thành `'26.15.1'`.
+- [x] Thay bước `corepack enable` bằng `npm install -g pnpm@12.29.0`.
+- [x] README: cập nhật yêu cầu Node 26.15.1 và pnpm 12.29.0, hướng dẫn chọn
   Node và cài pnpm.
+
+Kiểm bước 5: `docker compose config --quiet` đạt; parse YAML và kiểm phiên bản
+Node/pnpm, command frozen lockfile bằng assert đạt; `git diff --check` đạt.
+
+### Kết quả kiểm thực tế bước 5
+
+- [x] Kiểm hướng dẫn chọn Node trong shell mới: `nvm use 26.15.1`,
+  `node --version` trả `v26.15.1`, `pnpm --version` trả `12.29.0`.
+- [x] Chạy Compose từ bản sao sạch của HEAD cộng thay đổi bước 5. Giữ nguyên
+  image/command cài pnpm, frozen install và dev server của cấu hình mới; chỉ
+  thay cổng bằng localhost ngẫu nhiên, dùng `.env`, PostgreSQL và volume test
+  riêng. Không dùng thay đổi có sẵn của `@floating-ui/react` hoặc DB local.
+- [x] App Compose cài dependency và khởi động thành công; Node `v26.15.1`,
+  pnpm `12.29.0`.
+- [x] HTTP `/vi`, `/admin`, `/api/products?limit=1`: đều 200; API trả mảng `docs`.
+- [x] `pnpm run lint` trong container: exit 0, 0 lỗi và 53 cảnh báo.
+- [x] `pnpm exec tsc --noEmit` trong container: exit 0.
+- [x] Docker build từ cùng nguồn sạch với `--pull`: exit 0, image
+  `vies:node26-step5` dùng Node `v26.15.1`; vân tay nguồn và image đều là
+  `2768b8951fb031bc`.
+- [x] Dọn container, network và các volume của riêng project Compose test
+  `vies-node26-step5`; giữ image để dùng khi cần.
+
+RAM đo trước Compose: 50%, trước typecheck: 63%, trước build: 53%; các lần đo
+trong build không vượt ngưỡng 85% (lần đo cao nhất 74%). Log tại
+`/tmp/vies-node26-step5-compose.log`, `/tmp/vies-node26-step5-http.log`,
+`/tmp/vies-node26-step5-lint.log`, `/tmp/vies-node26-step5-tsc.log` và
+`/tmp/vies-node26-step5-build.log`.
+
+Đây là kiểm local các lệnh tương đương CI, không phải kết quả workflow trên
+GitHub. Không tạo PR theo yêu cầu người dùng; commit/push thay đổi bước 5 sau
+khi kiểm xong. Chưa chạy E2E, đăng nhập/upload qua giao diện hay deploy.
 
 ## 6. Cài lại và kiểm tra
 
