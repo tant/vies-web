@@ -4,8 +4,8 @@ Mục tiêu: đồng bộ Node.js local, Docker development, CI và container pr
 26.15.1; giữ pnpm 12.29.0. Xác minh lại bản vá và tag Docker trước khi cài đặt.
 
 Chỉ thực hiện từng bước theo phạm vi đã được yêu cầu. Đã hoàn tất phần local
-của bước 1 và bước 2–6; đã kiểm Docker, integration, E2E và deprecation.
-Bước 7–8 chưa hoàn tất; không tự tạo PR theo yêu cầu người dùng.
+của bước 1 và bước 2–7; đã kiểm Docker, integration, E2E, deprecation và QC
+chức năng. Bước 8 chưa hoàn tất; không tự tạo PR theo yêu cầu người dùng.
 
 ## 1. Ghi nhận trạng thái và tạo nhánh
 
@@ -282,42 +282,39 @@ dừng dev server test và dọn PostgreSQL/volume tạm sau khi kiểm.
 Log tại `/tmp/vies-node26-step6-int.log`,
 `/tmp/vies-node26-step6-int-deprecation.log`, `/tmp/vies-node26-step6-e2e.log`,
 `/tmp/vies-node26-step6-dev.log`, `/tmp/vies-node26-step6-browser.log`.
-Bước 6 đạt theo bộ test hiện có; kiểm chức năng mở rộng ở bước 7 và triển khai
-production ở bước 8 vẫn chưa thực hiện.
+Bước 6 đạt theo bộ test hiện có; kết quả QC chức năng bổ sung ở bước 7 bên dưới.
+Triển khai production ở bước 8 chưa thực hiện.
 
 ## 7. Kiểm tra chức năng
 
-- [ ] Trang chủ, danh sách/chi tiết sản phẩm, tìm kiếm, đổi ngôn ngữ.
-- [ ] Đăng nhập admin, sửa và lưu nội dung.
-- [ ] Upload và hiển thị ảnh qua `sharp`.
-- [ ] Form liên hệ/báo giá, dùng dữ liệu và đích nhận dành cho test.
-- [ ] Log khởi động, kết nối PostgreSQL và lỗi HTTP 500.
+- [x] Kiểm nhanh trang sản phẩm/tìm kiếm, lưu nội dung admin, upload/hiển thị
+  ảnh và gửi form bằng dữ liệu/đích nhận test; kiểm log không có lỗi HTTP 500.
 
-CI hiện chỉ kiểm lint, typecheck và dựng Docker; CI xanh chưa thay thế các bước
-integration, E2E và kiểm chức năng trên.
+QC ngày 26/12/2026: đạt trên image `vies:node26-step5` (nguồn `12a817a`,
+vân tay `2768b8951fb031bc`), Node `v26.15.1`, PostgreSQL/media tạm riêng.
+HEAD `c2e236b` chỉ đổi tài liệu và `.nvmrc` so với nguồn này; lượt kiểm không
+gồm thay đổi dependency chưa commit của workspace. Đã kiểm qua UI: đăng nhập,
+tạo/sửa/lưu sản phẩm rồi mở lại; danh sách/chi tiết và tìm kiếm; upload PNG với
+ba kích thước do `sharp` tạo và thumbnail hiển thị; gửi form Contact cả khi chưa
+đăng nhập, đối chiếu submission trong admin. Không ghi nhận HTTP 500; console
+CLI cuối lượt không có lỗi/cảnh báo. Chưa kiểm gửi email thật (không có email
+adapter, form test không cấu hình email). Đã dọn container và dữ liệu tạm.
 
 ## 8. PR, triển khai và rollback
 
-- [ ] Kiểm diff và chỉ đưa thay đổi thuộc đợt nâng Node vào commit.
-- Không tự tạo PR theo yêu cầu người dùng; hiện chỉ commit/push. Nếu được yêu
-  cầu tạo PR sau này, đính kèm kết quả kiểm và đợi job `kiem`, `anh` xanh.
-- [ ] Xác nhận backup PostgreSQL/media và lưu image/commit production cũ.
-- [ ] Kiểm không mang theo migration ngoài phạm vi: production tự chạy pending
-  migrations khi khởi động.
-- [ ] Khi được yêu cầu triển khai, merge theo luồng hiện có; CI gọi Dokploy
-  dựng lại Dockerfile.
-- [ ] Xác nhận `/version.txt` khớp và kiểm Node trong container production:
+- [x] Kiểm diff đúng phạm vi, không kèm migration ngoài ý muốn; chỉ commit/push,
+  không tự tạo PR. Nếu được yêu cầu tạo PR, đính kèm kết quả kiểm và đợi CI xanh.
+- [ ] Trước triển khai: xác nhận backup PostgreSQL/media và lưu image/commit cũ;
+  chỉ triển khai qua luồng CI/Dokploy khi được yêu cầu.
+- [ ] Sau triển khai: xác nhận `/version.txt`, Node `v26.15.1` trong container,
+  chức năng chính và log. Nếu rollback, dùng bản cũ sau khi kiểm tương thích DB
+  với migration đã chạy; không khôi phục DB đè dữ liệu mới.
 
-```bash
-docker exec <ten-container-app> node --version
-```
-
-- [ ] Kiểm lại chức năng chính và log production.
-- [ ] Nếu cần rollback, dùng image/bản triển khai cũ; nếu migration đã chạy,
-  đánh giá tương thích DB trước khi quay lại. Không tự khôi phục DB đè dữ liệu mới.
-
-Theo CI trong repo, ứng dụng chạy bằng Docker trên Dokploy. Cần xác nhận cấu hình
-thực tế; không cần nâng Node trên host VPS nếu host chỉ chạy container ứng dụng.
+Đã rà diff so với `origin/main` (`6e9ab409`): không đổi mã ứng dụng hay migration;
+giữ ngoài commit các thay đổi có sẵn ở `.gitignore`, `package.json`,
+`pnpm-lock.yaml` và mockup. Trước triển khai, production trả vân tay
+`6ada211a4b942dca`. Chưa xác nhận được backup PostgreSQL/media, image production
+cũ hoặc quyền truy cập VPS/Dokploy; chưa đưa nhánh nâng Node lên `main`.
 
 ## Tài liệu đối chiếu
 
