@@ -7,7 +7,7 @@ import { SearchResults } from '@/components/search/SearchResults'
 import { SearchIcon, PhoneIcon } from '@/components/layout/icons'
 import { formatTelHref } from '@/lib/utils'
 import { getDefaultOgImage } from '@/lib/seo/getDefaultOgImage'
-import type { Media, Brand } from '@/payload-types'
+import type { Media, Brand, Category } from '@/payload-types'
 import type { Locale } from '@/i18n/config'
 
 type Props = {
@@ -78,6 +78,19 @@ export default async function SearchPage({ params, searchParams }: Props) {
       name: product.name,
       slug: product.slug,
       sku: product.sku || null,
+      categories:
+        product.categories?.map((category: number | Category) =>
+          typeof category === 'object'
+            ? {
+                id: category.id,
+                name: category.name,
+                parent:
+                  typeof category.parent === 'object'
+                    ? (category.parent?.id ?? null)
+                    : category.parent,
+              }
+            : category,
+        ) ?? [],
       brand: brand ? { id: brand.id, name: brand.name } : null,
       image: firstImage?.sizes?.thumbnail
         ? { url: firstImage.sizes.thumbnail.url || '', alt: firstImage.alt || '' }

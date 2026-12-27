@@ -54,6 +54,19 @@ export async function GET(request: NextRequest) {
       name: product.name,
       slug: product.slug,
       sku: product.sku || null,
+      categories:
+        product.categories?.map((category) =>
+          typeof category === 'object'
+            ? {
+                id: category.id,
+                name: category.name,
+                parent:
+                  typeof category.parent === 'object'
+                    ? (category.parent?.id ?? null)
+                    : category.parent,
+              }
+            : category,
+        ) ?? [],
       brand: brand ? { id: brand.id, name: brand.name } : null,
       image: firstImage?.sizes?.thumbnail
         ? { url: firstImage.sizes.thumbnail.url || '', alt: firstImage.alt || '' }
