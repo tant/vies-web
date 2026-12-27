@@ -15,8 +15,8 @@ Website cho VIES - Nhà phân phối vòng bi và linh kiện công nghiệp ch�
 
 ### Prerequisites
 
-- Node.js 24+
-- pnpm 10+
+- Node.js 26.15.1
+- pnpm 12.29.0
 - Docker & Docker Compose
 
 ### Quick Start với Docker
@@ -47,9 +47,16 @@ PAYLOAD_SECRET=<generated-secret>
 
 ### Local Development (không Docker)
 
+Nếu dùng nvm, chọn phiên bản Node trong `.nvmrc` trước khi cài pnpm.
+
 ```bash
+# Cài Node nếu máy chưa có, rồi chọn phiên bản
+nvm install
+nvm use
+npm install -g pnpm@12.29.0
+
 # Install dependencies
-pnpm install
+pnpm install --frozen-lockfile
 
 # Start PostgreSQL
 docker compose up postgres -d

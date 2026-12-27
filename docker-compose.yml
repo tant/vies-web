@@ -1,6 +1,6 @@
 services:
   app:
-    image: node:24-alpine
+    image: node:26.15.1-alpine
     ports:
       - '3000:3000'
     volumes:
@@ -8,9 +8,8 @@ services:
       - node_modules:/home/node/app/node_modules
     working_dir: /home/node/app/
     command: >-
-      sh -c "corepack enable &&
-      corepack prepare pnpm@12.29.0 --activate &&
-      pnpm install && pnpm dev"
+      sh -c "npm install -g pnpm@12.29.0 &&
+      pnpm install --frozen-lockfile && pnpm dev"
     depends_on:
       - postgres
     env_file:
