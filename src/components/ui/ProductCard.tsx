@@ -62,17 +62,17 @@ export function ProductCard({ product, locale, priority = false }: ProductCardPr
     (isEnglish ? 'Product being updated' : 'Sản phẩm đang cập nhật')
 
   return (
-    <article className="bg-surface p-md rounded-lg border border-border overflow-hidden group hover:border-primary transition-colors duration-200">
-      <Link href={`/${locale}/product/${product.slug}`} className="block h-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+    <article className="bg-surface rounded-md border border-border overflow-hidden group hover:border-primary focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 transition-colors duration-200">
+      <Link href={`/${locale}/product/${product.slug}`} className="block h-full focus-visible:outline-none">
         {/* Image */}
-        <div className="aspect-[4/3] rounded-md bg-bg-alt flex items-center justify-center relative overflow-hidden">
+        <div className="aspect-[4/3] bg-bg-alt flex items-center justify-center relative overflow-hidden">
           {firstMediaImage ? (
             <Media
               resource={firstMediaImage}
               width={400}
               height={300}
               preferredSize="thumbnail"
-              className="w-full h-full object-contain"
+              className="w-full h-full object-cover"
               alt={imageAlt}
               priority={priority}
             />
@@ -82,7 +82,7 @@ export function ProductCard({ product, locale, priority = false }: ProductCardPr
               alt={imageAlt}
               width={400}
               height={300}
-              className="w-full h-full object-contain"
+              className="w-full h-full object-cover"
               priority={priority}
             />
           ) : (
@@ -93,7 +93,7 @@ export function ProductCard({ product, locale, priority = false }: ProductCardPr
         </div>
 
         {/* Content */}
-        <div className="pt-md">
+        <div className="p-md">
           <p className="text-sm text-text-muted leading-normal mb-sm">{categoryName}</p>
           <h3 className="text-3xl font-bold text-primary leading-tight tracking-tight mb-sm [overflow-wrap:anywhere]">
             {sku || (isEnglish ? 'Being updated' : 'Đang cập nhật')}
