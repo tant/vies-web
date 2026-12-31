@@ -12,6 +12,7 @@ export const Brands: CollectionConfig = {
   },
   hooks: {
     afterChange: [revalidateHomeData],
+    afterDelete: [revalidateHomeData],
   },
   access: {
     read: anyone,

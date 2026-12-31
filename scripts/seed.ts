@@ -1,6 +1,9 @@
 import 'dotenv/config'
 import { getPayload } from 'payload'
 import config from '../src/payload.config'
+import { assertUniquePublishedProductSku } from '../src/lib/payload/assertUniquePublishedProductSku'
+import { quoteFormFields, quoteFormTitle } from '../src/lib/payload/quoteForm'
+import { normalizeProductSku } from '../src/lib/payload/productSku'
 import fs from 'fs'
 import path from 'path'
 import os from 'os'
@@ -579,6 +582,8 @@ export const seedData = async (
   console.log('🏭 Creating products...')
   for (const product of productsData) {
     try {
+      const sku = normalizeProductSku(product.sku)
+      await assertUniquePublishedProductSku(payload, sku, { slug: product.slug })
       const existing = await payload.find({
         collection: 'products',
         where: { slug: { equals: product.slug } },
@@ -598,10 +603,10 @@ export const seedData = async (
           data: {
             name: product.name.vi,
             slug: product.slug,
-            sku: product.sku,
+            sku,
             shortDescription: product.shortDescription?.vi || '',
             description: makeRichText(product.description.vi),
-            brand: brandMap[product.brand],
+            brand: [brandMap[product.brand]],
             categories: [categoryMap[product.category]],
             images: imageIds.map(id => ({ image: id })),
             specifications: product.specifications.map(spec => ({
@@ -1345,11 +1350,11 @@ export const seedData = async (
     const existingForms = await payload.find({ collection: 'forms', limit: 10 })
     const existingTitles = existingForms.docs.map((f: any) => f.title)
 
-    if (!existingTitles.includes('Quote Request')) {
+    if (!existingTitles.includes(quoteFormTitle)) {
       await (payload.create as any)({
         collection: 'forms',
         data: {
-          title: 'Quote Request',
+          title: quoteFormTitle,
           confirmationType: 'message',
           confirmationMessage: makeRichText('Thank you for your quote request. We will contact you shortly.'),
           fields: [
@@ -1360,6 +1365,7 @@ export const seedData = async (
             { blockType: 'textarea', name: 'note', label: 'Note' },
             { blockType: 'text', name: 'productName', label: 'Product Name' },
             { blockType: 'text', name: 'productSku', label: 'Product SKU' },
+            ...quoteFormFields,
           ],
         },
       })

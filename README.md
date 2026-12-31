@@ -22,8 +22,14 @@ Website cho VIES - Nhà phân phối vòng bi và linh kiện công nghiệp ch�
 ### Quick Start với Docker
 
 ```bash
-# Start all services (app + postgres)
-docker compose up
+# Start PostgreSQL, then apply migrations from the host with the local .env
+docker compose up -d postgres
+pnpm install
+pnpm migrate
+
+# Use the Compose PostgreSQL hostname inside the app container
+docker compose run --service-ports --rm \
+  -e DATABASE_URL=postgresql://vies:vies_dev@postgres:5432/vies app
 
 # Access:
 # - Frontend: http://localhost:3000
@@ -61,7 +67,8 @@ pnpm install --frozen-lockfile
 # Start PostgreSQL
 docker compose up postgres -d
 
-# Run development server
+# Apply migrations, then run the development server
+pnpm migrate
 pnpm dev
 ```
 

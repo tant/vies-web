@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import { locales } from '@/i18n/config'
+import { getHreflangAlternates } from '@/lib/seo/alternates'
 
 // Prevent static prerendering — sitemap needs DB access at runtime
 export const dynamic = 'force-dynamic'
@@ -111,6 +112,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Products - priority 0.7, weekly
   const { docs: products } = await payload.find({
     collection: 'products',
+    overrideAccess: false,
+    where: { _status: { equals: 'published' } },
     limit: 0,
     select: { slug: true, updatedAt: true },
   })
@@ -122,6 +125,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         lastModified: product.updatedAt ? new Date(product.updatedAt) : now,
         changeFrequency: 'weekly',
         priority: 0.7,
+        alternates: getHreflangAlternates(`/product/${product.slug}`),
       })
     }
   }

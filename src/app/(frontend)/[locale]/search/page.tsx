@@ -1,28 +1,26 @@
 import { getTranslations } from 'next-intl/server'
-import { getPayload } from 'payload'
-import config from '@/payload.config'
+import { getSearchLocale, getSearchPage, normalizeSearchQuery } from '@/lib/payload/searchProducts'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { SearchBar } from '@/components/ui/SearchBar'
 import { SearchResults } from '@/components/search/SearchResults'
 import { SearchIcon, PhoneIcon } from '@/components/layout/icons'
 import { formatTelHref } from '@/lib/utils'
 import { getDefaultOgImage } from '@/lib/seo/getDefaultOgImage'
-import type { Media, Brand, Category } from '@/payload-types'
-import type { Locale } from '@/i18n/config'
 
 type Props = {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ q?: string }>
+  searchParams: Promise<{ q?: string | string[] }>
 }
 
 export async function generateMetadata({ params, searchParams }: Props) {
-  const { locale } = await params
+  const locale = getSearchLocale((await params).locale)
   const { q } = await searchParams
+  const query = normalizeSearchQuery(q)
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://vies.com.vn'
 
-  const tMeta = await getTranslations({ locale: locale as Locale, namespace: 'meta' })
+  const tMeta = await getTranslations({ locale, namespace: 'meta' })
   const baseTitle = tMeta('searchTitle')
-  const title = q ? `${baseTitle}: ${q}` : baseTitle
+  const title = query ? `${baseTitle}: ${query}` : baseTitle
   const description = tMeta('searchDescription')
 
   return {
@@ -41,62 +39,14 @@ export async function generateMetadata({ params, searchParams }: Props) {
 }
 
 export default async function SearchPage({ params, searchParams }: Props) {
-  const { locale } = await params
-  const { q = '' } = await searchParams
+  const locale = getSearchLocale((await params).locale)
+  const { q } = await searchParams
+  const query = normalizeSearchQuery(q)
   const tSearch = await getTranslations({ locale, namespace: 'search' })
   const tNav = await getTranslations({ locale, namespace: 'nav' })
 
-  const payload = await getPayload({ config: await config })
   const consultPhone = '0908748304'
-  const limit = 12
-
-  // Fetch initial results if query exists
-  let products = { docs: [] as any[], totalDocs: 0 }
-
-  if (q.trim()) {
-    // Note: publishedOnly access control handles draft filtering
-    products = await payload.find({
-      collection: 'products',
-      locale: locale as Locale,
-      where: {
-        or: [{ name: { contains: q } }, { sku: { contains: q } }],
-      },
-      limit,
-      page: 1,
-      depth: 1,
-    })
-  }
-
-  // Transform products for client component
-  const initialResults = products.docs.map((product) => {
-    // Get first image from images array
-    const firstImage = product.images?.[0]?.image as Media | null
-    const brand = product.brand as Brand | null
-
-    return {
-      id: product.id,
-      name: product.name,
-      slug: product.slug,
-      sku: product.sku || null,
-      categories:
-        product.categories?.map((category: number | Category) =>
-          typeof category === 'object'
-            ? {
-                id: category.id,
-                name: category.name,
-                parent:
-                  typeof category.parent === 'object'
-                    ? (category.parent?.id ?? null)
-                    : category.parent,
-              }
-            : category,
-        ) ?? [],
-      brand: brand ? { id: brand.id, name: brand.name } : null,
-      image: firstImage?.sizes?.thumbnail
-        ? { url: firstImage.sizes.thumbnail.url || '', alt: firstImage.alt || '' }
-        : null,
-    }
-  })
+  const products = await getSearchPage(query, locale)
 
   return (
     <>
@@ -117,14 +67,14 @@ export default async function SearchPage({ params, searchParams }: Props) {
 
       {/* Content */}
       <div className="container mx-auto px-4 py-8 md:py-12">
-        {q.trim() ? (
+        {query ? (
           <>
             {/* Results count */}
             <p className="text-gray-600 mb-6">
-              {tSearch('resultsCount', { count: products.totalDocs, query: q })}
+              {tSearch('resultsCount', { count: products.totalDocs, query })}
             </p>
 
-            {products.docs.length === 0 ? (
+            {products.results.length === 0 ? (
               /* No results found */
               <div className="bg-white rounded-xl shadow-sm p-12 text-center">
                 <SearchIcon className="w-16 h-16 text-gray-300 mx-auto mb-4" />
@@ -146,9 +96,9 @@ export default async function SearchPage({ params, searchParams }: Props) {
             ) : (
               /* Results grid with Load More */
               <SearchResults
-                initialResults={initialResults}
-                totalDocs={products.totalDocs}
-                query={q}
+                key={JSON.stringify([locale, query])}
+                initialPage={products}
+                query={query}
                 locale={locale}
               />
             )}

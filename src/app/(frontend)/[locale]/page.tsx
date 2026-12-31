@@ -51,9 +51,10 @@ const getHomeData = unstable_cache(
       }),
       payload.find({
         collection: 'products',
+        overrideAccess: false,
         where: { featured: { equals: true }, _status: { equals: 'published' } },
         limit: 8,
-        sort: '-createdAt',
+        sort: ['-createdAt', 'id'],
         locale: loc as Locale,
         depth: 1,
       }),

@@ -94,10 +94,11 @@ export default async function BrandDetailPage({ params, searchParams }: Props) {
     nextPage,
   } = await payload.find({
     collection: 'products',
-    where: { brand: { equals: brand.id } },
+    overrideAccess: false,
+    where: { brand: { equals: brand.id }, _status: { equals: 'published' } },
     limit,
     page: currentPage,
-    sort: 'name',
+    sort: ['name', 'id'],
     locale: locale as Locale,
     depth: 1, // Task 2.3: Populate brand relationship for ProductCard
   })

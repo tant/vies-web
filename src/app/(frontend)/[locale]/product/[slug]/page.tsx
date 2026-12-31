@@ -4,6 +4,8 @@ import { getPayload } from 'payload'
 import { getTranslations } from 'next-intl/server'
 import type { Metadata } from 'next'
 import config from '@/payload.config'
+import { parseQuoteId } from '@/lib/payload/quoteForm'
+import { getPrimaryProductBrand } from '@/lib/payload/getPrimaryProductBrand'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { ProductCard } from '@/components/ui/ProductCard'
 import { ProductGallery } from '@/components/product/ProductGallery'
@@ -14,7 +16,7 @@ import { MobileStickyBar } from '@/components/ui/MobileStickyBar'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { getSiteUrl, productSchema, breadcrumbSchema } from '@/lib/seo/schema'
 import { getHreflangAlternates } from '@/lib/seo/alternates'
-import type { Product, Category } from '@/payload-types'
+import type { Brand, Product, Category } from '@/payload-types'
 import type { Locale } from '@/i18n/config'
 
 export const dynamic = 'force-dynamic'
@@ -29,7 +31,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const { docs } = await payload.find({
     collection: 'products',
-    where: { slug: { equals: slug } },
+    overrideAccess: false,
+    where: { slug: { equals: slug }, _status: { equals: 'published' } },
     limit: 1,
     locale: locale as Locale,
   })
@@ -72,8 +75,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: {
-      canonical: `${siteUrl}/${locale}/product/${slug}`,
-      languages: getHreflangAlternates(`/product/${slug}`).languages,
+      canonical: `${siteUrl}/${locale}/product/${product.slug}`,
+      languages: getHreflangAlternates(`/product/${product.slug}`).languages,
     },
     openGraph: {
       title,
@@ -94,7 +97,8 @@ export default async function ProductDetailPage({ params }: Props) {
   // Fetch product by slug with relationships populated (Task 1.2)
   const { docs } = await payload.find({
     collection: 'products',
-    where: { slug: { equals: slug } },
+    overrideAccess: false,
+    where: { slug: { equals: slug }, _status: { equals: 'published' } },
     limit: 1,
     locale: locale as Locale,
     depth: 2, // Populate brand and categories with their data
@@ -107,8 +111,14 @@ export default async function ProductDetailPage({ params }: Props) {
     notFound()
   }
 
-  // Extract brand data
-  const brand = typeof product.brand === 'object' ? product.brand : null
+  const brands = (product.brand ?? [])
+    .filter((brand): brand is Brand => typeof brand === 'object' && brand !== null)
+    .map(({ id, name }) => ({ id, name }))
+  const brand = getPrimaryProductBrand(product.brand)
+  const quoteFormId =
+    process.env.QUOTE_VALIDATION_ENABLED === '1'
+      ? parseQuoteId(process.env.QUOTE_REQUEST_FORM_ID) ?? null
+      : undefined
 
   // Extract categories data
   const categories = (product.categories ?? [])
@@ -122,16 +132,20 @@ export default async function ProductDetailPage({ params }: Props) {
   const specifications = product.specifications ?? []
 
   // Fetch related products (same category, exclude current) (AC #5)
-  const categoryIds = categories.map((cat) => cat.id)
+  const categoryIds = product.categories?.map((cat) => typeof cat === 'object' ? cat.id : cat) ?? []
 
   let relatedProducts: Product[] = []
   if (categoryIds.length > 0) {
     const { docs: related } = await payload.find({
       collection: 'products',
+      overrideAccess: false,
       where: {
-        and: [{ categories: { in: categoryIds } }, { id: { not_equals: product.id } }],
+        categories: { in: categoryIds },
+        id: { not_equals: product.id },
+        _status: { equals: 'published' },
       },
       limit: 4,
+      sort: 'id',
       locale: locale as Locale,
       depth: 1,
     })
@@ -154,14 +168,14 @@ export default async function ProductDetailPage({ params }: Props) {
   const rawImage =
     typeof firstImg === 'object' && firstImg ? firstImg.sizes?.large?.url ?? firstImg.url : null
   const absImage = rawImage ? (rawImage.startsWith('http') ? rawImage : `${siteUrl}${rawImage}`) : null
-  const productUrl = `${siteUrl}/${locale}/product/${slug}`
+  const productUrl = `${siteUrl}/${locale}/product/${product.slug}`
   const jsonLd = [
     productSchema({
       name: product.name,
       description: product.shortDescription || undefined,
       image: absImage,
       sku: product.sku,
-      brand: brand?.name,
+      brand: product.brand?.length === 1 ? brand?.name : undefined,
       category: categories[0]?.name,
       url: productUrl,
     }),
@@ -192,31 +206,11 @@ export default async function ProductDetailPage({ params }: Props) {
             <ProductGallery images={images} productName={product.name} />
 
             {/* Right: Product Info (Task 3) */}
-            <div className="space-y-md">
-              {/* Product Name (H1) - Task 3.1 */}
-              <h1 className="text-3xl md:text-4xl font-bold text-gray-900">{product.name}</h1>
-
-              {/* SKU Badge - Task 3.2 */}
-              {product.sku && (
-                <div className="flex items-center gap-sm">
-                  <span className="text-xs font-medium text-primary bg-primary/10 px-2 py-1 rounded">
-                    {product.sku}
-                  </span>
-                </div>
-              )}
-
-              {/* Brand Link - Task 3.3 */}
-              {brand && (
-                <div className="flex items-center gap-sm">
-                  <span className="text-gray-500">{t('brand')}:</span>
-                  <Link
-                    href={`/${locale}/products?brand=${brand.slug}`}
-                    className="text-lg text-primary hover:underline font-medium"
-                  >
-                    {brand.name}
-                  </Link>
-                </div>
-              )}
+            <div className="min-w-0 space-y-md wrap-anywhere">
+              <h1 className="text-3xl font-bold text-gray-900 md:text-4xl">
+                {product.sku || product.name}
+              </h1>
+              {product.sku && <p className="text-text">{product.name}</p>}
 
               {/* Categories Links - Task 3.4 */}
               {categories.length > 0 && (
@@ -238,15 +232,27 @@ export default async function ProductDetailPage({ params }: Props) {
                 </div>
               )}
 
-              {/* Quote Request Button - Opens modal form */}
-              <div className="pt-md">
-                <QuoteRequestButton
-                  productName={product.name}
-                  productSku={product.sku ?? undefined}
-                  locale={locale}
-                  label={t('requestQuote')}
-                />
-              </div>
+              {quoteFormId === undefined && brand && (
+                <p className="text-sm text-text-muted">
+                  {t('brand')}:{' '}
+                  <Link
+                    href={`/${locale}/products?brand=${brand.slug}`}
+                    className="font-medium text-primary hover:underline"
+                  >
+                    {brand.name}
+                  </Link>
+                </p>
+              )}
+
+              <QuoteRequestButton
+                key={product.id}
+                productId={product.id}
+                productName={product.name}
+                productSku={product.sku ?? undefined}
+                brands={brands}
+                locale={locale}
+                quoteFormId={quoteFormId}
+              />
             </div>
           </div>
 

@@ -1,6 +1,13 @@
 import type { CollectionConfig } from 'payload'
 import { publishedOnly, isAdmin } from '@/lib/payload/access'
 import { formatSlug } from '@/lib/payload/slugHook'
+import { revalidateHomeData } from '@/lib/payload/hooks/revalidateCache'
+import { normalizeProductSku } from '@/lib/payload/productSku'
+import {
+  preventDeletingProductWithAliases,
+  trackProductDraftWrite,
+  validateProductWrite,
+} from '@/lib/payload/hooks/productWrites'
 
 export const Products: CollectionConfig = {
   slug: 'products',
@@ -14,6 +21,13 @@ export const Products: CollectionConfig = {
     create: isAdmin,
     update: isAdmin,
     delete: isAdmin,
+  },
+  hooks: {
+    beforeOperation: [trackProductDraftWrite],
+    beforeChange: [validateProductWrite],
+    beforeDelete: [preventDeletingProductWithAliases],
+    afterChange: [revalidateHomeData],
+    afterDelete: [revalidateHomeData],
   },
   versions: {
     drafts: true,
@@ -43,6 +57,11 @@ export const Products: CollectionConfig = {
       name: 'sku',
       type: 'text',
       index: true,
+      hooks: {
+        beforeValidate: [
+          ({ value }) => (typeof value === 'string' ? normalizeProductSku(value) : value),
+        ],
+      },
       admin: {
         position: 'sidebar',
       },
@@ -64,7 +83,11 @@ export const Products: CollectionConfig = {
       name: 'brand',
       type: 'relationship',
       relationTo: 'brands',
+      hasMany: true,
       index: true,
+      hooks: {
+        beforeValidate: [({ value }) => (Array.isArray(value) ? [...new Set(value)] : value)],
+      },
       admin: {
         position: 'sidebar',
       },

@@ -3,56 +3,43 @@
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/Button'
-import { ProductCard, type ProductCardData } from '@/components/ui/ProductCard'
+import { ProductCard } from '@/components/ui/ProductCard'
+import type { SearchPageData } from '@/lib/payload/searchProducts'
 import { LoadingSpinner } from '@/components/layout/icons'
 import { cn } from '@/lib/utils'
 
-interface ProductResult {
-  id: number
-  name: string
-  slug: string
-  categories?: ProductCardData['categories']
-  sku: string | null
-  brand: { id: number; name: string } | null
-  image: { url: string; alt?: string } | null
-}
-
 interface SearchResultsProps {
-  initialResults: ProductResult[]
-  totalDocs: number
+  initialPage: SearchPageData
   query: string
   locale: string
 }
 
 export function SearchResults({
-  initialResults,
-  totalDocs,
+  initialPage,
   query,
   locale,
 }: SearchResultsProps) {
   const t = useTranslations('common')
-  const [results, setResults] = useState(initialResults)
-  const [page, setPage] = useState(1)
+  const [results, setResults] = useState(initialPage.results)
+  const [nextPage, setNextPage] = useState(initialPage.hasNextPage ? initialPage.nextPage : null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState(false)
-  const hasMore = results.length < totalDocs
 
   const loadMore = async () => {
+    if (isLoading || nextPage === null) return
+
     setIsLoading(true)
     setError(false)
     try {
-      const nextPage = page + 1
       const res = await fetch(
         `/api/search-page?q=${encodeURIComponent(query)}&page=${nextPage}&locale=${locale}`
       )
       if (!res.ok) {
         throw new Error('Failed to fetch')
       }
-      const data = await res.json()
-      if (data.results && data.results.length > 0) {
-        setResults((prev) => [...prev, ...data.results])
-        setPage(nextPage)
-      }
+      const data: SearchPageData = await res.json()
+      setResults((prev) => [...prev, ...data.results])
+      setNextPage(data.hasNextPage ? data.nextPage : null)
     } catch {
       setError(true)
     } finally {
@@ -77,7 +64,7 @@ export function SearchResults({
       )}
 
       {/* Load More Button */}
-      {hasMore && (
+      {nextPage !== null && (
         <div className="mt-8 flex justify-center">
           <Button
             variant="outline"
