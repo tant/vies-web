@@ -561,6 +561,52 @@ describe.skipIf(process.env.VIES_TEST_PHASE_3_PG !== '1')(
       expect(updated.emails).toEqual(original.emails)
     })
 
+    it.each([
+      { label: 'null SKU and no brand', slug: 'null-sku', sku: null },
+      { label: 'null SKU and selected brand', slug: 'null-sku-branded', sku: null, branded: true },
+      {
+        label: 'legacy whitespace SKU and selected brand',
+        slug: 'legacy-blank-sku',
+        sku: ' \t ',
+        branded: true,
+      },
+    ])('stores a quote without the SKU row for $label', async ({ slug, sku, branded }) => {
+      const product = await payload!.create({
+        collection: 'products',
+        data: {
+          name: 'Product without SKU',
+          slug,
+          _status: 'published',
+          brand: branded ? [selected] : [],
+        },
+      })
+      if (sku !== null) {
+        const { pool } = payload!.db as Pick<PostgresAdapter, 'pool'>
+        await pool.query('UPDATE products SET sku = $1 WHERE id = $2', [sku, product.id])
+      }
+      await updateQuoteForm(payload!, quoteFormId, true)
+      sendEmail.mockClear()
+
+      const response = await submit(quoteFormId, {
+        ...(branded ? quoteFixture : { name: quoteFixture.name }),
+        productId: String(product.id),
+        ...(branded ? { brandId: String(selected) } : {}),
+      })
+      const body = await response.json()
+      expect(response.status, JSON.stringify(body.errors ?? [])).toBe(201)
+      const snapshot = await savedFields(body.doc.id)
+      expect(snapshot).toMatchObject({
+        productId: String(product.id),
+        productName: 'Product without SKU',
+        brandName: branded ? 'SKF' : '',
+      })
+      expect(snapshot.brandId).toBe(branded ? String(selected) : undefined)
+      expect(snapshot).not.toHaveProperty('productSku')
+      expect(sendEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ subject: branded ? 'Quote request (SKF)' : 'Quote request ()' }),
+      )
+    })
+
     it('fails closed when active quote validation has no approved form ID', async () => {
       vi.stubEnv('QUOTE_REQUEST_FORM_ID', undefined)
       try {

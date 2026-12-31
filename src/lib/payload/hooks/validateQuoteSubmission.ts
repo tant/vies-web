@@ -102,7 +102,7 @@ export const validateQuoteSubmission: CollectionBeforeValidateHook = async ({
     ...fields.filter(({ field }) => !snapshotFields.has(field)),
     { field: 'productId', value: String(productId) },
     { field: 'productName', value: product.name },
-    { field: 'productSku', value: product.sku ?? '' },
+    ...(product.sku?.trim() ? [{ field: 'productSku', value: product.sku }] : []),
     ...(brand ? [{ field: 'brandId', value: String(brand.id) }] : []),
     { field: 'brandName', value: brand?.name ?? '' },
   ]
