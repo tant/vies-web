@@ -6,6 +6,7 @@ import path from 'path'
 import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
 import sharp from 'sharp'
+import { validateQuoteSubmission } from './lib/payload/hooks/validateQuoteSubmission'
 import { verifyProductAliasManifest } from './lib/payload/productMergeManifest'
 
 // Collections
@@ -131,6 +132,7 @@ export default buildConfig({
         },
       },
       formSubmissionOverrides: {
+        hooks: { beforeValidate: [validateQuoteSubmission] },
         admin: {
           group: 'Forms',
         },

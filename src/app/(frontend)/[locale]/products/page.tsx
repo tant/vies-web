@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server'
-import { getPayload } from 'payload'
+import { getPayload, type Where } from 'payload'
 import { unstable_cache } from 'next/cache'
 import config from '@/payload.config'
 import { getPrimaryProductBrand } from '@/lib/payload/getPrimaryProductBrand'
@@ -73,32 +73,19 @@ export default async function ProductsPage({ params, searchParams }: Props) {
   const brandSlugs = brand?.split(',').filter(Boolean) || []
   const categorySlugs = category?.split(',').filter(Boolean) || []
 
-  // Build Payload where clause (Task 2.4 - AND logic)
-  // Note: _status filter removed - Products collection has `read: publishedOnly` access control
-  const buildWhereClause = () => {
-    const conditions: any[] = []
-
-    // Brand filter - filter by brand slug
-    if (brandSlugs.length > 0) {
-      conditions.push({ 'brand.slug': { in: brandSlugs } })
-    }
-
-    // Category filter - categories is hasMany relationship
-    if (categorySlugs.length > 0) {
-      conditions.push({ 'categories.slug': { in: categorySlugs } })
-    }
-
-    return conditions.length > 0 ? { and: conditions } : undefined
-  }
+  const conditions: Where[] = [{ _status: { equals: 'published' } }]
+  if (brandSlugs.length > 0) conditions.push({ 'brand.slug': { in: brandSlugs } })
+  if (categorySlugs.length > 0) conditions.push({ 'categories.slug': { in: categorySlugs } })
 
   // Fetch products (dynamic) and filter options (cached)
   const [productsResult, filterData] = await Promise.all([
     payload.find({
       collection: 'products',
-      where: buildWhereClause(),
+      overrideAccess: false,
+      where: { and: conditions },
       limit,
       page: currentPage,
-      sort: 'name',
+      sort: ['name', 'id'],
       locale: locale as Locale,
       depth: 1,
     }),

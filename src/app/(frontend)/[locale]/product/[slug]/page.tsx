@@ -30,7 +30,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const { docs } = await payload.find({
     collection: 'products',
-    where: { slug: { equals: slug } },
+    overrideAccess: false,
+    where: { slug: { equals: slug }, _status: { equals: 'published' } },
     limit: 1,
     locale: locale as Locale,
   })
@@ -73,8 +74,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: {
-      canonical: `${siteUrl}/${locale}/product/${slug}`,
-      languages: getHreflangAlternates(`/product/${slug}`).languages,
+      canonical: `${siteUrl}/${locale}/product/${product.slug}`,
+      languages: getHreflangAlternates(`/product/${product.slug}`).languages,
     },
     openGraph: {
       title,
@@ -95,7 +96,8 @@ export default async function ProductDetailPage({ params }: Props) {
   // Fetch product by slug with relationships populated (Task 1.2)
   const { docs } = await payload.find({
     collection: 'products',
-    where: { slug: { equals: slug } },
+    overrideAccess: false,
+    where: { slug: { equals: slug }, _status: { equals: 'published' } },
     limit: 1,
     locale: locale as Locale,
     depth: 2, // Populate brand and categories with their data
@@ -108,7 +110,6 @@ export default async function ProductDetailPage({ params }: Props) {
     notFound()
   }
 
-  // Extract brand data
   const brand = getPrimaryProductBrand(product.brand)
 
   // Extract categories data
@@ -123,16 +124,20 @@ export default async function ProductDetailPage({ params }: Props) {
   const specifications = product.specifications ?? []
 
   // Fetch related products (same category, exclude current) (AC #5)
-  const categoryIds = categories.map((cat) => cat.id)
+  const categoryIds = product.categories?.map((cat) => typeof cat === 'object' ? cat.id : cat) ?? []
 
   let relatedProducts: Product[] = []
   if (categoryIds.length > 0) {
     const { docs: related } = await payload.find({
       collection: 'products',
+      overrideAccess: false,
       where: {
-        and: [{ categories: { in: categoryIds } }, { id: { not_equals: product.id } }],
+        categories: { in: categoryIds },
+        id: { not_equals: product.id },
+        _status: { equals: 'published' },
       },
       limit: 4,
+      sort: 'id',
       locale: locale as Locale,
       depth: 1,
     })
@@ -155,14 +160,14 @@ export default async function ProductDetailPage({ params }: Props) {
   const rawImage =
     typeof firstImg === 'object' && firstImg ? firstImg.sizes?.large?.url ?? firstImg.url : null
   const absImage = rawImage ? (rawImage.startsWith('http') ? rawImage : `${siteUrl}${rawImage}`) : null
-  const productUrl = `${siteUrl}/${locale}/product/${slug}`
+  const productUrl = `${siteUrl}/${locale}/product/${product.slug}`
   const jsonLd = [
     productSchema({
       name: product.name,
       description: product.shortDescription || undefined,
       image: absImage,
       sku: product.sku,
-      brand: brand?.name,
+      brand: product.brand?.length === 1 ? brand?.name : undefined,
       category: categories[0]?.name,
       url: productUrl,
     }),

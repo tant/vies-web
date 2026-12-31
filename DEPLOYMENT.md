@@ -73,6 +73,14 @@ Docker dùng URL PostgreSQL giữ chỗ.
    điều phối bước 3 trong cửa sổ bảo trì trước khi kích hoạt deploy. Khi cần quay
    lui sau commit, khôi phục backup đã kiểm và bản app tương thích.
 
+Sau migration hoặc lệnh CLI ghi trực tiếp vào catalog, tạo lại các container web
+qua luồng CI để bỏ cache Next cục bộ. Dockerfile tạo cache bên trong container và
+volume production dùng cho media. Nếu hạ tầng đích có mount cache dùng chung hoặc
+cache HTML ở CDN, xóa cache catalog tại đó trước khi mở lại lưu lượng. Kiểm
+trang chủ, bộ lọc sản phẩm, sitemap và chuyển hướng legacy ở cả VI và EN
+trên bản đang chạy. Thao tác CMS trong runtime Next làm hết hạn cả
+`home-data` và `product-filters` cho hai locale.
+
 Ví dụ manifest chỉ dùng ID của fixture. Điền fingerprint thật từ preflight.
 
 ```json
@@ -290,3 +298,10 @@ succeeds.
 - Giữ writers dừng và kiểm lỗi trong log.
 - Chạy `pnpm migrate:status`, đối chiếu schema và dữ liệu với kiểm kê trước khi thử lại.
 - Nếu migration đã commit và cần quay lui, dùng backup đã kiểm cùng bản app tương thích.
+
+### Bật xác thực báo giá
+
+1. Đối chiếu ID form **Quote Request**, nhãn trường, nội dung từng locale và template email trong CMS của môi trường đích. Đặt `QUOTE_REQUEST_FORM_ID` bằng ID đã xác nhận trên tiến trình chạy lệnh và app.
+2. Sau khi chạy migration schema, chạy `pnpm exec tsx scripts/updateQuoteForm.ts` để xem dữ liệu cần bổ sung. Tạm dừng chỉnh form trong CMS rồi chạy lại với `--apply`. Lệnh chỉ ghi danh sách trường khi có trường thiếu và giữ cấu hình email. Chạy lại chế độ xem để xác nhận không còn trường thiếu. Nếu form có email, thử mẫu với hãng có giá trị và hãng trống trên môi trường thử.
+3. Bật `QUOTE_VALIDATION_ENABLED=1` cùng bản client gửi `productId` và `brandId` qua `submissionData`. Trước khi phát hành client đó, để cờ tắt để form báo giá hiện tại tiếp tục gửi được. Khi bật, mọi submission của form báo giá đều cần `productId`.
+4. REST dùng `?locale=vi` hoặc `?locale=en`. GraphQL dùng đối số `locale` của mutation. ID gửi ở dạng chuỗi. Với sản phẩm không có hãng, bỏ cặp `brandId` hoặc gửi chuỗi rỗng. Server lưu tên, SKU và hãng theo dữ liệu đã xác minh, với fallback tên tiếng Việt.

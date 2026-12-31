@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { publishedOnly, isAdmin } from '@/lib/payload/access'
 import { formatSlug } from '@/lib/payload/slugHook'
+import { revalidateHomeData } from '@/lib/payload/hooks/revalidateCache'
 import { normalizeProductSku } from '@/lib/payload/productSku'
 import {
   preventDeletingProductWithAliases,
@@ -25,6 +26,8 @@ export const Products: CollectionConfig = {
     beforeOperation: [trackProductDraftWrite],
     beforeChange: [validateProductWrite],
     beforeDelete: [preventDeletingProductWithAliases],
+    afterChange: [revalidateHomeData],
+    afterDelete: [revalidateHomeData],
   },
   versions: {
     drafts: true,

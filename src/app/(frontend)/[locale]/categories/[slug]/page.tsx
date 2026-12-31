@@ -87,10 +87,11 @@ export default async function CategoryDetailPage({ params, searchParams }: Props
   // Fetch products with pagination
   const productsResult = await payload.find({
     collection: 'products',
-    where: { categories: { contains: category.id } },
+    overrideAccess: false,
+    where: { categories: { contains: category.id }, _status: { equals: 'published' } },
     limit,
     page: currentPage,
-    sort: 'name',
+    sort: ['name', 'id'],
     locale: locale as Locale,
     depth: 1,
   })
