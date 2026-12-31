@@ -46,6 +46,20 @@ jobs:
         run: pnpm run lint
       - name: Kiem kieu
         run: pnpm exec tsc --noEmit
+      # So collection/global với snapshot migration mới nhất, không cần Postgres.
+      # Đổi schema mà quên `pnpm migrate:create` thì đỏ ngay ở PR.
+      - name: Kiem thieu migration
+        env:
+          DATABASE_URL: postgresql://kiem:kiem@127.0.0.1:5432/kiem
+          PAYLOAD_SECRET: chi-dung-de-kiem
+        run: |
+          set -eu
+          pnpm migrate:create kiem_thieu --skip-empty </dev/null
+          if [ -n "$(git status --porcelain src/migrations)" ]; then
+            git status --porcelain src/migrations
+            echo "::error::Schema da doi nhung thieu migration: chay pnpm migrate:create roi commit src/migrations"
+            exit 1
+          fi
 
   anh:
     name: Dung anh Docker
@@ -68,6 +82,32 @@ jobs:
             vies:ci-${{ github.sha }} /app/public/version.txt)
           echo "ma nguon: $can — trong anh: $co"
           [ "$co" = "$can" ]
+      # Chạy đúng ảnh đó với Postgres trống: container phải tự chạy hết
+      # migration, đạt healthcheck và mở được các trang đọc sản phẩm.
+      - name: Chay thu anh voi Postgres
+        env:
+          ANH: vies:ci-${{ github.sha }}
+        run: |
+          set -eu
+          docker network create thu
+          docker run -d --name thu-db --network thu \
+            -e POSTGRES_USER=vies -e POSTGRES_PASSWORD=vies -e POSTGRES_DB=vies \
+            postgres:16-alpine
+          for i in $(seq 1 30); do
+            docker exec thu-db pg_isready -h 127.0.0.1 -U vies && break
+            sleep 1
+          done
+          docker run -d --name thu-app --network thu -p 127.0.0.1:3000:3000 \
+            -e DATABASE_URL=postgresql://vies:vies@thu-db:5432/vies \
+            -e PAYLOAD_SECRET=chi-dung-de-kiem "$ANH"
+          tt=starting
+          for i in $(seq 1 60); do
+            tt=$(docker inspect -f '{{.State.Status}}/{{.State.Health.Status}}' thu-app)
+            case "$tt" in running/starting) sleep 2 ;; *) break ;; esac
+          done
+          echo "container: $tt"
+          [ "$tt" = running/healthy ] || { docker logs thu-app; exit 1; }
+          sh scripts/kiem-trang.sh http://127.0.0.1:3000 || { docker logs thu-app; exit 1; }
 
   trien-khai:
     name: Trien khai
@@ -150,6 +190,9 @@ jobs:
             echo "lan $i: site bao '$co'"
             if [ "$co" = "$can" ]; then
               echo "Khop — dung ban vua day dang chay."
+              # Vân tay là file tĩnh, vẫn trả 200 khi database hỏng. Phải mở
+              # các trang có đọc database rồi mới kết luận.
+              sh scripts/kiem-trang.sh https://vies.com.vn
               exit 0
             fi
           done

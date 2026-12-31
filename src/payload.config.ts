@@ -4,6 +4,7 @@ import { seoPlugin } from '@payloadcms/plugin-seo'
 import { formBuilderPlugin } from '@payloadcms/plugin-form-builder'
 import path from 'path'
 import { buildConfig } from 'payload'
+import { migrations } from './migrations'
 import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 import { validateQuoteSubmission } from './lib/payload/hooks/validateQuoteSubmission'
@@ -87,6 +88,9 @@ export default buildConfig({
       connectionString: process.env.DATABASE_URL || '',
     },
     push: false,
+    // Production tự chạy migration còn thiếu ở lần khởi tạo Payload đầu tiên.
+    // HEALTHCHECK trong Dockerfile kích hoạt bước này trước khi container nhận lưu lượng.
+    prodMigrations: migrations,
     afterSchemaInit: [
       ({ adapter, schema }) => {
         const constraints = (adapter.fieldConstraints.products ??= {})

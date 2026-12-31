@@ -41,13 +41,30 @@ Traefik routing and Let's Encrypt certificate issuance to work.
 
 ## Database Schema Management
 
-Payload cập nhật schema qua các migration trong `src/migrations/`. Tạo migration bằng
-`pnpm migrate:create` khi sửa collection hoặc global. Dùng `pnpm migrate` để áp dụng
-migration vào PostgreSQL đã được cấp trước. Thực hiện bước này trước lần khởi động
-đầu tiên ở local và production. `pnpm ci` đã chạy migration trước build. Build ảnh
-Docker dùng URL PostgreSQL giữ chỗ.
+Payload cập nhật schema qua các migration trong `src/migrations/`.
+
+**Khi sửa collection hoặc global:**
+
+1. Chạy `pnpm migrate:create <ten>`, đọc lại file sinh ra, rồi `pnpm migrate` để áp dụng ở local.
+2. Commit `src/migrations/` cùng thay đổi code và mở PR. CI báo đỏ nếu thiếu migration.
+3. Merge vào `main`. Production **tự chạy migration**, không cần thao tác tay hay quyền vào database.
+
+**Cơ chế trên production:** `prodMigrations` chạy migration còn thiếu khi container mới
+khởi tạo Payload. `HEALTHCHECK` trong `Dockerfile` mở `/products` để kích hoạt bước này.
+Container cũ tiếp tục phục vụ tới khi container mới healthy. Migration lỗi thì transaction
+được hoàn tác, container mới bị loại và CI báo đỏ.
+
+**Migration xóa hoặc đổi tên cột, bảng:** container cũ vẫn chạy trong lúc chuyển bản và
+sẽ lỗi nếu cột nó cần đã mất. Tách thành hai lần phát hành: lần đầu thêm cột mới và chuyển
+code sang dùng cột mới, lần sau mới xóa cột cũ. Migration đã commit không tự quay lui, nên
+cần có bản sao lưu database trước khi phát hành loại này.
+
+`pnpm ci` chạy migration trước build. Build ảnh Docker dùng URL PostgreSQL giữ chỗ.
 
 ### Phát hành migration gộp sản phẩm theo SKU
+
+> Production đã chạy migration này ngày 31/12/2026, không có nhóm trùng SKU và không dùng
+> manifest. Quy trình dưới đây chỉ áp dụng cho database khác còn ở schema cũ.
 
 1. Từ checkout của bản sẽ phát hành, đặt `DATABASE_URL` và `PAYLOAD_SECRET` cho
    kết nối được cấp quyền triển khai. Chạy `pnpm migrate:status` và
@@ -145,10 +162,9 @@ pnpm test:e2e          # E2E tests (Playwright)
 git add .
 git commit -m "feat: describe your change"
 
-# 6. Push and create a PR targeting `staging` branch
+# 5. Push and create a PR targeting `main`
 git push origin feature/my-change
-# Create PR → merge into `staging` → auto-deploys to staging.vies.com.vn
-# When ready for production, merge `staging` into `main`
+# CI xanh → merge vào `main` → tự migrate và triển khai lên vies.com.vn
 ```
 
 ---
@@ -157,8 +173,8 @@ git push origin feature/my-change
 
 Cửa duy nhất ra production là [`.github/workflows/ci.yml`](.github/workflows/ci.yml), theo chuẩn chung của mọi ứng dụng trên Dokploy:
 
-1. **PR vào `main`** → `Bo kiem` (typecheck `tsc --noEmit`) và `Dung anh Docker` (build đúng Dockerfile, so vân tay trong ảnh với mã nguồn).
-2. **Push `main`** → chạy lại hai job trên; xanh thì `Trien khai` gọi webhook `refreshToken` của Dokploy và đợi `https://vies.com.vn/version.txt` khớp vân tay của commit vừa đẩy ([`scripts/van-tay.sh`](scripts/van-tay.sh)), tối đa 15 phút.
+1. **PR vào `main`** → `Bo kiem` (lint, typecheck, kiểm thiếu migration) và `Dung anh Docker` (build đúng Dockerfile, so vân tay, chạy ảnh với PostgreSQL trống rồi mở các trang chính).
+2. **Push `main`** → chạy lại hai job trên; xanh thì `Trien khai` gọi webhook `refreshToken` của Dokploy và đợi `https://vies.com.vn/version.txt` khớp vân tay của commit vừa đẩy ([`scripts/van-tay.sh`](scripts/van-tay.sh)), tối đa 15 phút. Sau đó [`scripts/kiem-trang.sh`](scripts/kiem-trang.sh) mở các trang đọc database; trang nào không trả 200 thì CI đỏ.
 
 Đỏ ở bất kỳ bước nào thì production giữ nguyên container cũ.
 
@@ -283,7 +299,7 @@ Or from Dokploy terminal in the app service container.
 
 **"cannot connect to Postgres" lines during the Docker build are expected.** `next build`
 boots Payload against the placeholder `DATABASE_URL` (no DB at build time); the real
-connection is used at runtime after the explicit migration step. The build still
+connection is used at runtime, when `prodMigrations` also applies pending migrations. The build still
 succeeds.
 
 **App crashes on startup:**
@@ -295,6 +311,7 @@ succeeds.
 - Check Dokploy → vies-app → Advanced → Volumes
 
 **Migration fails:**
+- Trên production, container cũ vẫn phục vụ. Xem log container mới trong Dokploy, sửa migration rồi mở PR mới.
 - Giữ writers dừng và kiểm lỗi trong log.
 - Chạy `pnpm migrate:status`, đối chiếu schema và dữ liệu với kiểm kê trước khi thử lại.
 - Nếu migration đã commit và cần quay lui, dùng backup đã kiểm cùng bản app tương thích.

@@ -23,7 +23,7 @@ WORKDIR /app
 # Build-time env vars
 # DATABASE_URL uses a dummy value at build time — the real one is injected at runtime.
 # PayloadCMS needs a valid connection string format during `next build`.
-# Run pnpm migrate against the real database before starting the release.
+# prodMigrations applies pending migrations when the container starts (see HEALTHCHECK).
 ARG NEXT_PUBLIC_SITE_URL
 ARG NEXT_PUBLIC_UMAMI_HOST
 ARG NEXT_PUBLIC_UMAMI_WEBSITE_ID
@@ -78,5 +78,11 @@ EXPOSE 3000
 
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
+
+# Trang /products buộc Payload khởi tạo (chạy prodMigrations) và đọc bảng sản phẩm.
+# Docker Swarm cập nhật kiểu start-first: container cũ tiếp tục phục vụ tới khi
+# container mới healthy, nên migration hoặc truy vấn hỏng không lên được site.
+HEALTHCHECK --interval=30s --timeout=20s --start-period=180s --start-interval=3s --retries=5 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:3000/products').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 
 CMD ["node", "server.js"]
