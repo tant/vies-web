@@ -2,13 +2,14 @@ import { getTranslations } from 'next-intl/server'
 import { getPayload } from 'payload'
 import { unstable_cache } from 'next/cache'
 import config from '@/payload.config'
+import { getPrimaryProductBrand } from '@/lib/payload/getPrimaryProductBrand'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { ProductsPageClient } from './ProductsPageClient'
 import { SearchIcon, PhoneIcon } from '@/components/layout/icons'
 import { formatTelHref } from '@/lib/utils'
 import { getDefaultOgImage } from '@/lib/seo/getDefaultOgImage'
 import { getHreflangAlternates } from '@/lib/seo/alternates'
-import type { Media, Brand, Category } from '@/payload-types'
+import type { Media, Category } from '@/payload-types'
 import type { Locale } from '@/i18n/config'
 
 export const dynamic = 'force-dynamic'
@@ -108,7 +109,7 @@ export default async function ProductsPage({ params, searchParams }: Props) {
   // Transform products for ProductCard (Task 2.6)
   const products = productsResult.docs.map((product) => {
     const firstImage = product.images?.[0]?.image as Media | null
-    const productBrand = product.brand as Brand | null
+    const productBrand = getPrimaryProductBrand(product.brand)
 
     return {
       id: product.id,

@@ -1,6 +1,8 @@
 import 'dotenv/config'
 import { getPayload } from 'payload'
 import config from '../src/payload.config'
+import { assertUniquePublishedProductSku } from '../src/lib/payload/assertUniquePublishedProductSku'
+import { normalizeProductSku } from '../src/lib/payload/productSku'
 
 // Curated set of representative SKF products. Specifications use standardised ISO
 // designations and nominal dimensions (factual, brand-neutral data). Descriptions are
@@ -338,6 +340,8 @@ export const addSkfProducts = async (existingPayload?: Payload) => {
 
   let created = 0, skipped = 0
   for (const r of rows) {
+    const sku = normalizeProductSku(r.sku)
+    await assertUniquePublishedProductSku(payload, sku, { slug: r.slug })
     const existing = await payload.find({ collection: 'products', where: { slug: { equals: r.slug } }, limit: 1 })
     if (existing.docs.length > 0) { skipped++; console.log(`  - exists: ${r.slug}`); continue }
 
@@ -354,10 +358,10 @@ export const addSkfProducts = async (existingPayload?: Payload) => {
       data: {
         name: r.name.vi,
         slug: r.slug,
-        sku: r.sku,
+        sku,
         shortDescription: sd.vi,
         description: rt(ld.vi),
-        brand: brandId,
+        brand: [brandId],
         categories,
         images: imageId ? [{ image: imageId }] : [],
         specifications: specs.vi.map((s) => ({ key: s.key, value: s.value })),

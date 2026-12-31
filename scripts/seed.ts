@@ -1,6 +1,8 @@
 import 'dotenv/config'
 import { getPayload } from 'payload'
 import config from '../src/payload.config'
+import { assertUniquePublishedProductSku } from '../src/lib/payload/assertUniquePublishedProductSku'
+import { normalizeProductSku } from '../src/lib/payload/productSku'
 import fs from 'fs'
 import path from 'path'
 import os from 'os'
@@ -579,6 +581,8 @@ export const seedData = async (
   console.log('🏭 Creating products...')
   for (const product of productsData) {
     try {
+      const sku = normalizeProductSku(product.sku)
+      await assertUniquePublishedProductSku(payload, sku, { slug: product.slug })
       const existing = await payload.find({
         collection: 'products',
         where: { slug: { equals: product.slug } },
@@ -598,10 +602,10 @@ export const seedData = async (
           data: {
             name: product.name.vi,
             slug: product.slug,
-            sku: product.sku,
+            sku,
             shortDescription: product.shortDescription?.vi || '',
             description: makeRichText(product.description.vi),
-            brand: brandMap[product.brand],
+            brand: [brandMap[product.brand]],
             categories: [categoryMap[product.category]],
             images: imageIds.map(id => ({ image: id })),
             specifications: product.specifications.map(spec => ({

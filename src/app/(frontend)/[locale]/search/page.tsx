@@ -1,13 +1,14 @@
 import { getTranslations } from 'next-intl/server'
 import { getPayload } from 'payload'
 import config from '@/payload.config'
+import { getPrimaryProductBrand } from '@/lib/payload/getPrimaryProductBrand'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { SearchBar } from '@/components/ui/SearchBar'
 import { SearchResults } from '@/components/search/SearchResults'
 import { SearchIcon, PhoneIcon } from '@/components/layout/icons'
 import { formatTelHref } from '@/lib/utils'
 import { getDefaultOgImage } from '@/lib/seo/getDefaultOgImage'
-import type { Media, Brand, Category } from '@/payload-types'
+import type { Media, Category } from '@/payload-types'
 import type { Locale } from '@/i18n/config'
 
 type Props = {
@@ -71,7 +72,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
   const initialResults = products.docs.map((product) => {
     // Get first image from images array
     const firstImage = product.images?.[0]?.image as Media | null
-    const brand = product.brand as Brand | null
+    const brand = getPrimaryProductBrand(product.brand)
 
     return {
       id: product.id,

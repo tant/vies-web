@@ -22,8 +22,8 @@ WORKDIR /app
 
 # Build-time env vars
 # DATABASE_URL uses a dummy value at build time — the real one is injected at runtime.
-# PayloadCMS needs a valid connection string format during `next build` but
-# prodMigrations handles actual DB setup at container startup.
+# PayloadCMS needs a valid connection string format during `next build`.
+# Run pnpm migrate against the real database before starting the release.
 ARG NEXT_PUBLIC_SITE_URL
 ARG NEXT_PUBLIC_UMAMI_HOST
 ARG NEXT_PUBLIC_UMAMI_WEBSITE_ID
@@ -79,5 +79,4 @@ EXPOSE 3000
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 
-# prodMigrations in payload.config.ts auto-runs pending migrations on startup
 CMD ["node", "server.js"]

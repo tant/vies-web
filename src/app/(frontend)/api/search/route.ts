@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import config from '@/payload.config'
+import { getPrimaryProductBrand } from '@/lib/payload/getPrimaryProductBrand'
 import { locales, defaultLocale, type Locale } from '@/i18n/config'
 
 const MAX_QUERY_LENGTH = 100
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
       name: doc.name,
       sku: doc.sku,
       slug: doc.slug,
-      brand: typeof doc.brand === 'object' && doc.brand ? doc.brand.name : null,
+      brand: getPrimaryProductBrand(doc.brand)?.name ?? null,
       thumbnail:
         typeof doc.images?.[0]?.image === 'object' && doc.images[0].image
           ? doc.images[0].image.sizes?.thumbnail?.url ?? doc.images[0].image.url

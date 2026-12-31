@@ -300,7 +300,7 @@ export interface Product {
     };
     [k: string]: unknown;
   } | null;
-  brand?: (number | null) | Brand;
+  brand?: (number | Brand)[] | null;
   categories?: (number | Category)[] | null;
   images?:
     | {

@@ -41,38 +41,63 @@ Traefik routing and Let's Encrypt certificate issuance to work.
 
 ## Database Schema Management
 
-PayloadCMS sử dụng hai chế độ quản lý schema:
+Payload cập nhật schema qua các migration trong `src/migrations/`. Tạo migration bằng
+`pnpm migrate:create` khi sửa collection hoặc global. Dùng `pnpm migrate` để áp dụng
+migration vào PostgreSQL đã được cấp trước. Thực hiện bước này trước lần khởi động
+đầu tiên ở local và production. `pnpm ci` đã chạy migration trước build. Build ảnh
+Docker dùng URL PostgreSQL giữ chỗ.
 
-### Development (`push: true`)
-- Khi chạy `pnpm dev`, PayloadCMS tự động so sánh schema trong config với database
-- Nếu có thay đổi (thêm field, collection...), schema được sync trực tiếp vào DB
-- **Không cần tạo file migration thủ công** — mọi thứ tự động
+### Phát hành migration gộp sản phẩm theo SKU
 
-### Production (`prodMigrations`)
-- `push: true` **bị vô hiệu hóa** khi `NODE_ENV=production` (trong Docker)
-- Production dùng `prodMigrations` trong `payload.config.ts` để chạy migration khi container khởi động
-- Migration files nằm trong `src/migrations/`
+1. Từ checkout của bản sẽ phát hành, đặt `DATABASE_URL` và `PAYLOAD_SECRET` cho
+   kết nối được cấp quyền triển khai. Chạy `pnpm migrate:status` và
+   `pnpm exec tsx scripts/preflightProductMerge.ts` trên schema cũ để lấy nhóm
+   published trùng SKU và fingerprint. Đối chiếu số liệu, khóa ngoại, liên kết
+   nghiệp vụ và bản ghi migration hiện có. Database từng dùng push cần xác minh
+   baseline trước khi tiếp tục nếu Payload báo đang có bản ghi schema dev.
+2. Với mỗi nhóm trùng, lưu quyết định của người duyệt trong file JSON theo ví dụ
+   bên dưới. `sources`, `sku` và `fingerprint` lấy từ preflight. Chọn ID giữ,
+   thứ tự hãng, nguồn nội dung VI/EN, và chính sách danh mục. Các bản ghi nghỉ
+   giữ draft và lịch sử tiếp tục gắn với bản ghi cũ. Kiểm liên kết mềm và giữ
+   snapshot báo giá lịch sử. Đối chiếu lại tham chiếu lạ hoặc khóa biên tập trước
+   khi chạy. Khi preflight xác nhận không có nhóm trùng, file có thể để trống cấu
+   hình nếu môi trường cũng không có alias đã duyệt.
+3. Dừng mọi tiến trình ghi sản phẩm và hãng, thử restore từ backup và xác minh
+   bản sao trước khi chạy trên đích. Đặt `VIES_PRODUCT_MERGE_MANIFEST` thành
+   đường dẫn tuyệt đối đến file đã duyệt. Chạy `pnpm migrate` bằng một tiến
+   trình duy nhất từ checkout sẽ phát hành. Dùng cùng ánh xạ alias đã duyệt trên
+   mọi container app qua một file gắn read-only. Trên database đã gộp, Payload
+   đối chiếu mã kiểm của danh sách alias trong schema trước khi phục vụ.
+4. Xác minh kết quả gộp, lịch sử và redirect trên cả hai locale, rồi đưa bản app
+   mới vào phục vụ và mở ghi. Với CI triển khai tự động khi merge vào `main`,
+   điều phối bước 3 trong cửa sổ bảo trì trước khi kích hoạt deploy. Khi cần quay
+   lui sau commit, khôi phục backup đã kiểm và bản app tương thích.
 
-### Khi thay đổi schema (thêm/sửa field, collection...)
+Ví dụ manifest chỉ dùng ID của fixture. Điền fingerprint thật từ preflight.
 
-```bash
-# 1. Thay đổi schema trong code (collections, globals...)
-# 2. Chạy dev để push tự động sync vào local DB
-pnpm dev
-
-# 3. Tạo migration file mới
-pnpm migrate:create
-
-# 4. Commit migration files cùng với code changes
-git add src/migrations/
-git commit -m "feat: add new field + migration"
+```json
+{
+  "approvedBy": "Người duyệt dữ liệu",
+  "approvedAt": "2026-12-30T00:00:00Z",
+  "aliases": [{ "slug": "6205-skf", "productId": 101 }],
+  "groups": [{
+    "sku": "6205",
+    "sources": [
+      { "id": 101, "slug": "6205-chinh", "status": "published", "brandId": 11 },
+      { "id": 102, "slug": "6205-skf", "status": "published", "brandId": 12 }
+    ],
+    "fingerprint": "<fingerprint từ preflight>",
+    "canonicalId": 101,
+    "brandIds": [11, 12],
+    "locales": { "vi": 101, "en": 102 },
+    "sharedFields": "keep-canonical",
+    "categories": "union",
+    "retirement": "keep-draft",
+    "history": "keep-parent",
+    "references": "reviewed"
+  }]
+}
 ```
-
-### Lưu ý quan trọng
-
-- **Luôn tạo migration** sau khi thay đổi schema trước khi deploy
-- Migration tự động chạy khi container khởi động trong production
-- Nếu cần xóa column/table, phải thao tác trực tiếp trên database (push/migration chỉ thêm, không xóa)
 
 ---
 
@@ -87,7 +112,8 @@ docker compose up postgres -d
 # Install dependencies
 pnpm install
 
-# Run dev server
+# Apply migrations, then run the dev server
+pnpm migrate
 pnpm dev
 ```
 
@@ -146,7 +172,7 @@ Cửa duy nhất ra production là [`.github/workflows/ci.yml`](.github/workflow
 
 1. **Push to `staging`** → Dokploy detects the change and triggers a build
 2. **Docker build** → Multi-stage build using the project `Dockerfile`
-3. **Container starts** → `push: true` auto-syncs database schema
+3. **Apply migrations** → Run `pnpm migrate` on the staging database before starting the new container
 4. **Live** → App is accessible at `https://staging.vies.com.vn`
 
 ### Deploy Manually from Dokploy
@@ -249,7 +275,7 @@ Or from Dokploy terminal in the app service container.
 
 **"cannot connect to Postgres" lines during the Docker build are expected.** `next build`
 boots Payload against the placeholder `DATABASE_URL` (no DB at build time); the real
-connection and migrations run at container startup via `prodMigrations`. The build still
+connection is used at runtime after the explicit migration step. The build still
 succeeds.
 
 **App crashes on startup:**
@@ -261,7 +287,6 @@ succeeds.
 - Check Dokploy → vies-app → Advanced → Volumes
 
 **Migration fails:**
-- Check logs for SQL errors
-- Run `pnpm migrate:status` to see which migrations are pending/applied
-- You may need to manually fix the migration or reset the `payload_migrations` table
-- Connect to DB: Dokploy → vies-staging-db → Terminal
+- Giữ writers dừng và kiểm lỗi trong log.
+- Chạy `pnpm migrate:status`, đối chiếu schema và dữ liệu với kiểm kê trước khi thử lại.
+- Nếu migration đã commit và cần quay lui, dùng backup đã kiểm cùng bản app tương thích.

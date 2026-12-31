@@ -4,6 +4,7 @@ import { getPayload } from 'payload'
 import { getTranslations } from 'next-intl/server'
 import type { Metadata } from 'next'
 import config from '@/payload.config'
+import { getPrimaryProductBrand } from '@/lib/payload/getPrimaryProductBrand'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { ProductCard } from '@/components/ui/ProductCard'
 import { ProductGallery } from '@/components/product/ProductGallery'
@@ -108,7 +109,7 @@ export default async function ProductDetailPage({ params }: Props) {
   }
 
   // Extract brand data
-  const brand = typeof product.brand === 'object' ? product.brand : null
+  const brand = getPrimaryProductBrand(product.brand)
 
   // Extract categories data
   const categories = (product.categories ?? [])

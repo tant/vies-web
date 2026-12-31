@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import config from '@/payload.config'
+import { getPrimaryProductBrand } from '@/lib/payload/getPrimaryProductBrand'
 import { locales, defaultLocale, type Locale } from '@/i18n/config'
-import type { Media, Brand } from '@/payload-types'
+import type { Media } from '@/payload-types'
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
   const results = products.docs.map((product) => {
     // Get first image from images array
     const firstImage = product.images?.[0]?.image as Media | null
-    const brand = product.brand as Brand | null
+    const brand = getPrimaryProductBrand(product.brand)
 
     return {
       id: product.id,

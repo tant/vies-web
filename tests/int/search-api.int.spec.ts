@@ -1,5 +1,6 @@
 import { getPayload, type Payload } from 'payload'
 import config from '@/payload.config'
+import { getPrimaryProductBrand } from '@/lib/payload/getPrimaryProductBrand'
 import { describe, it, beforeAll, expect } from 'vitest'
 import { GET } from '@/app/(frontend)/api/search/route'
 import { NextRequest } from 'next/server'
@@ -197,9 +198,8 @@ describe('Search API - Payload query logic', () => {
 
     if (results.docs.length > 0) {
       const product = results.docs[0]
-      if (product.brand) {
-        expect(typeof product.brand).toBe('object')
-        expect((product.brand as { name: string }).name).toBeDefined()
+      if (product.brand?.length) {
+        expect(product.brand[0]).toEqual(expect.objectContaining({ name: expect.any(String) }))
       }
     }
   })
@@ -218,10 +218,7 @@ describe('Search API - Payload query logic', () => {
         name: doc.name,
         sku: doc.sku,
         slug: doc.slug,
-        brand:
-          typeof doc.brand === 'object' && doc.brand
-            ? (doc.brand as { name: string }).name
-            : null,
+        brand: getPrimaryProductBrand(doc.brand)?.name ?? null,
         thumbnail:
           typeof doc.images?.[0]?.image === 'object' && doc.images[0].image
             ? ((doc.images[0].image as { sizes?: { thumbnail?: { url?: string } }; url?: string })
