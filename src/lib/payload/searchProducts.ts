@@ -1,4 +1,4 @@
-import { getPayload } from 'payload'
+import { getPayload, type Where } from 'payload'
 import config from '@/payload.config'
 import { defaultLocale, type Locale } from '@/i18n/config'
 import { getPrimaryProductBrand } from '@/lib/payload/getPrimaryProductBrand'
@@ -17,6 +17,33 @@ export function getSearchLocale(locale: string | null): Locale {
 export async function searchProducts(query: string, locale: Locale, limit: number, page = 1) {
   const payload = await getPayload({ config: await config })
 
+  const { docs: brands } = await payload.find({
+    collection: 'brands',
+    overrideAccess: false,
+    pagination: false,
+    limit: 0,
+    depth: 0,
+    locale,
+    select: { name: true, slug: true },
+  })
+  const clauses = new Map<string, Where[]>()
+  for (const token of query.split(/\s+/).filter(Boolean)) {
+    const term = token.toLowerCase()
+    if (clauses.has(term)) continue
+    // Payload's Postgres contains operator wraps the value in an ILIKE pattern.
+    const literal = token.replace(/[\\%_]/g, '\\$&')
+    clauses.set(term, [{ name: { contains: literal } }, { sku: { contains: literal } }])
+  }
+
+  for (const brand of brands) {
+    const terms = new Set([brand.name?.toLowerCase(), brand.slug.toLowerCase()])
+    for (const term of terms) {
+      if (term === undefined) continue
+      // 'all' checks this member without binding different tokens to the same relation row.
+      clauses.get(term)?.push({ brand: { all: [brand.id] } })
+    }
+  }
+
   return payload.find({
     collection: 'products',
     overrideAccess: false,
@@ -25,7 +52,7 @@ export async function searchProducts(query: string, locale: Locale, limit: numbe
     where: {
       and: [
         { _status: { equals: 'published' } },
-        { or: [{ name: { contains: query } }, { sku: { contains: query } }] },
+        ...Array.from(clauses.values(), (or) => ({ or })),
       ],
     },
     sort: ['name', 'id'],

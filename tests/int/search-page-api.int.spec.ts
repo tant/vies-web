@@ -23,7 +23,8 @@ type SearchDocument = {
   images: []
 }
 
-const { find } = vi.hoisted(() => ({
+const { find, findBrands } = vi.hoisted(() => ({
+  findBrands: vi.fn(async () => ({ docs: [{ id: 9, name: '6205', slug: 'bearing-maker' }] })),
   find: vi.fn(
     async (_options: {
       where?: Where
@@ -57,7 +58,12 @@ const { find } = vi.hoisted(() => ({
     }),
   ),
 }))
-vi.mock('payload', () => ({ getPayload: vi.fn(async () => ({ find })) }))
+vi.mock('payload', () => ({
+  getPayload: vi.fn(async () => ({
+    find: (options: Parameters<typeof find>[0] & { collection: string }) =>
+      options.collection === 'brands' ? findBrands() : find(options),
+  })),
+}))
 
 function makeSearchPageRequest(params: Record<string, string>): NextRequest {
   const url = new URL('http://localhost:3000/api/search-page')
@@ -228,7 +234,7 @@ it.each(['invalid', '2pages', '2.5', '9007199254740993'])(
 )
 
 it('uses the same locale, filters and stable sort for the first page, load more and suggestions', async () => {
-  const q = '  Bearing  6205  '
+  const q = '  Bearing  6205  bearing  '
   const locale = 'en'
   await SearchPage({ params: Promise.resolve({ locale }), searchParams: Promise.resolve({ q }) })
   await GET(makeSearchPageRequest({ q, locale, page: '2' }))
@@ -240,7 +246,12 @@ it('uses the same locale, filters and stable sort for the first page, load more 
   expect(next).toMatchObject({ locale, page: 2, limit: 12 })
   expect(suggestions).toMatchObject({ locale, limit: 6 })
   for (const { where } of [initial, next, suggestions]) {
-    expectSearchConditions(where ?? {}, 'Bearing  6205')
+    expect(where?.and).toHaveLength(3)
+    expectSearchConditions(where ?? {}, 'Bearing')
+    expectSearchConditions(where ?? {}, '6205')
+    expect(clauses(where ?? {})).toContainEqual({
+      or: [{ name: { contains: '6205' } }, { sku: { contains: '6205' } }, { brand: { all: [9] } }],
+    })
   }
   const sort = Array.isArray(initial.sort) ? initial.sort : initial.sort?.split(',')
   expect(sort?.at(-1)).toMatch(/^-?id$/)
@@ -284,11 +295,13 @@ it('loads the page supplied by the server and stops when its cursor is exhausted
     Response.json({ results: [], totalDocs: 40, hasNextPage: false, nextPage: null }),
   )
   vi.stubGlobal('fetch', fetchPage)
-  render(createElement(SearchResults, {
-    query: '6205',
-    locale: 'en',
-    initialPage: { results: [], totalDocs: 40, hasNextPage: true, nextPage: 3 },
-  }))
+  render(
+    createElement(SearchResults, {
+      query: '6205',
+      locale: 'en',
+      initialPage: { results: [], totalDocs: 40, hasNextPage: true, nextPage: 3 },
+    }),
+  )
 
   fireEvent.click(screen.getByRole('button', { name: 'loadMore' }))
   expect(fetchPage).toHaveBeenCalledWith('/api/search-page?q=6205&page=3&locale=en')

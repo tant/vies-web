@@ -345,6 +345,7 @@ describe.skipIf(process.env.VIES_TEST_PHASE_3_PG !== '1')(
             name: 'Bạc đạn giống nhau',
             slug: `search-bearing-${index}`,
             sku: index === 0 ? 'search-sku' : '',
+            brand: [selected, unrelated],
             _status: 'published',
           },
         })
@@ -360,10 +361,10 @@ describe.skipIf(process.env.VIES_TEST_PHASE_3_PG !== '1')(
         collection: 'products',
         locale: 'en',
         draft: true,
-        data: { name: 'Identical bearing', slug: 'search-draft', _status: 'draft' },
+        data: { name: 'Identical bearing', slug: 'search-draft', brand: [selected, unrelated], _status: 'draft' },
       })
 
-      const q = '  Identical bearing  '
+      const q = '  Identical SKF bearing NTN  '
       const locale = 'en'
       function request(path: string, params: Record<string, string>) {
         return new NextRequest(`http://localhost/api/${path}?${new URLSearchParams(params)}`)
@@ -400,6 +401,70 @@ describe.skipIf(process.env.VIES_TEST_PHASE_3_PG !== '1')(
       ).json()
       expect(sku.results.map(({ id }) => id)).toEqual(ids.slice(0, 1))
     }, 20_000)
+
+    it('matches every search token against localized name, SKU or any exact brand', async () => {
+      const [{ GET: getPage }, { GET: suggest }] = await Promise.all([
+        import('@/app/(frontend)/api/search-page/route'),
+        import('@/app/(frontend)/api/search/route'),
+      ])
+      const partner = await payload!.create({
+        collection: 'brands',
+        locale: 'vi',
+        data: { name: 'ĐốiTác', slug: 'timken-industrial' },
+      })
+      const demo = await payload!.create({
+        collection: 'products',
+        locale: 'vi',
+        data: {
+          name: 'Bạc đạn đa hãng',
+          slug: 'search-demo-tokens',
+          sku: 'DEMO-BRAND-6205',
+          brand: [...(branded.brand ?? []).map((brand) => typeof brand === 'object' ? brand.id : brand), unrelated, partner.id],
+          _status: 'published',
+        },
+      })
+      await payload!.update({
+        collection: 'products',
+        id: demo.id,
+        locale: 'en',
+        data: { name: 'Multipartner bearing' },
+      })
+      const named = await payload!.create({
+        collection: 'products',
+        locale: 'vi',
+        data: { name: 'SKF mẫu thử dự phòng', slug: 'search-name-or', _status: 'published' },
+      })
+      await payload!.create({
+        collection: 'products',
+        locale: 'vi',
+        draft: true,
+        data: { name: 'Multipartner bearing', slug: 'search-tokens-draft', sku: '6205-DRAFT', brand: [unrelated], _status: 'draft' },
+      })
+      const request = (q: string, locale = 'en') =>
+        new NextRequest(`http://localhost/api/search-page?${new URLSearchParams({ q, locale, limit: '50' })}`)
+      async function ids(q: string, locale?: string) {
+        const response = await getPage(request(q, locale))
+        expect(response.status).toBe(200)
+        const page: SearchPageData = await response.json()
+        const matches = page.results.map(({ id }) => id)
+        expect(page.totalDocs).toBe(matches.length)
+        return matches
+      }
+
+      expect(await ids('6205 SKF')).toEqual(expect.arrayContaining([demo.id, branded.id]))
+      for (const q of ['6205 NTN', 'NTN 6205', '  6205   ntn  ', '6205 SKF NTN', 'Multipartner 6205 SKF', '6205 timken-industrial', '6205 ĐỐITÁC']) {
+        expect(await ids(q), q).toEqual([demo.id])
+      }
+      expect(await ids('6205 NTN', 'vi')).toEqual([demo.id])
+      expect(await ids('SKF', 'vi')).toEqual(expect.arrayContaining([demo.id, branded.id, named.id]))
+      expect(await ids('dự phòng', 'vi')).toEqual([named.id])
+      for (const q of ['6205 SKF XYZ', '6205 NT', '6205-2RS', 'Timken Industrial', '6205%', '620_']) {
+        expect(await ids(q), q).toEqual([])
+      }
+
+      const quick = await suggest(request('  NTN   6205   '))
+      expect(await quick.json()).toMatchObject({ results: [{ id: demo.id }] })
+    })
 
     it('emits the canonical published product in both locales in metadata and sitemap', async () => {
       const [{ generateMetadata }, { default: sitemap }] = await Promise.all([
