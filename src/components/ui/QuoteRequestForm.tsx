@@ -1,16 +1,22 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { createPortal } from 'react-dom'
 import { useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import { XIcon, CheckCircleIcon, XCircleIcon, LoadingSpinner } from '@/components/layout/icons'
 
-interface QuoteRequestFormProps {
+export interface QuoteProduct {
+  productId: number
+  brand?: { id: number; name: string }
+  quoteFormId?: number | null
   productName: string
   productSku?: string
   locale: string
-  onClose?: () => void
+}
+
+interface QuoteRequestModalProps extends QuoteProduct {
+  isOpen: boolean
+  onClose: () => void
 }
 
 interface FormData {
@@ -25,6 +31,7 @@ interface FormErrors {
   name?: string
   phone?: string
   email?: string
+  consent?: string
 }
 
 interface ToastState {
@@ -47,9 +54,19 @@ const validateEmail = (email: string): boolean => {
   return emailRegex.test(email)
 }
 
-export function QuoteRequestForm({ productName, productSku, locale, onClose }: QuoteRequestFormProps) {
+function QuoteRequestForm({
+  productId,
+  productName,
+  productSku,
+  brand,
+  locale,
+  quoteFormId,
+  isOpen,
+  onClose,
+}: QuoteRequestModalProps) {
   const t = useTranslations('forms')
   const tAria = useTranslations('aria')
+  const tProducts = useTranslations('products')
 
   const [formData, setFormData] = useState<FormData>({
     name: '',
@@ -63,18 +80,23 @@ export function QuoteRequestForm({ productName, productSku, locale, onClose }: Q
   const [consent, setConsent] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [toast, setToast] = useState<ToastState>({ type: null, message: '' })
-  const [lastSubmittedData, setLastSubmittedData] = useState<FormData | null>(null)
+  const pending = useRef(false)
+  const toastRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (isOpen && toast.type) toastRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [isOpen, toast])
 
   // Auto-dismiss success toast after 5 seconds
   useEffect(() => {
-    if (toast.type === 'success') {
+    if (isOpen && toast.type === 'success') {
       const timer = setTimeout(() => {
         setToast({ type: null, message: '' })
         onClose?.()
       }, 5000)
       return () => clearTimeout(timer)
     }
-  }, [toast.type, onClose])
+  }, [toast.type, isOpen, onClose])
 
   const validateForm = useCallback((): boolean => {
     const newErrors: FormErrors = {}
@@ -93,26 +115,33 @@ export function QuoteRequestForm({ productName, productSku, locale, onClose }: Q
       newErrors.email = t('validation.invalidEmail')
     }
 
+    if (!consent) newErrors.consent = t('consent.required')
+
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
-  }, [formData, t])
+  }, [consent, formData, t])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
+    if (pending.current || toast.type === 'success') return
+    setToast({ type: null, message: '' })
     if (!validateForm()) return
 
+    pending.current = true
     setIsSubmitting(true)
-    setLastSubmittedData(formData)
 
     try {
-      // Look up form ID by title
-      const formLookup = await fetch('/api/forms?where[title][equals]=Quote Request&limit=1')
-      const formLookupData = await formLookup.json()
-      const formId = formLookupData.docs?.[0]?.id
-      if (!formId) throw new Error('Quote Request form not found')
+      let formId = quoteFormId
+      if (formId === undefined) {
+        const formLookup = await fetch('/api/forms?where[title][equals]=Quote Request&limit=1')
+        if (!formLookup.ok) throw new Error()
+        const formLookupData = await formLookup.json()
+        formId = formLookupData.docs?.[0]?.id
+      }
+      if (!formId || !Number.isSafeInteger(formId) || formId < 1) throw new Error()
 
-      const response = await fetch('/api/form-submissions', {
+      const response = await fetch(`/api/form-submissions?locale=${encodeURIComponent(locale)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -125,11 +154,18 @@ export function QuoteRequestForm({ productName, productSku, locale, onClose }: Q
             { field: 'note', value: formData.note || '' },
             { field: 'productName', value: productName },
             { field: 'productSku', value: productSku || '' },
+            ...(quoteFormId !== undefined
+              ? [{ field: 'productId', value: String(productId) }]
+              : []),
+            ...(quoteFormId !== undefined && brand
+              ? [{ field: 'brandId', value: String(brand.id) }]
+              : []),
           ],
         }),
       })
 
-      if (response.ok) {
+      const result = await response.json()
+      if (response.ok && Number.isSafeInteger(result?.doc?.id) && result.doc.id > 0) {
         setToast({
           type: 'success',
           message: t('toast.success'),
@@ -139,28 +175,29 @@ export function QuoteRequestForm({ productName, productSku, locale, onClose }: Q
         setFormData({ name: '', phone: '', email: '', quantity: '', note: '' })
         setConsent(false)
       } else {
-        const errorData = await response.json().catch(() => null)
-        const errorMessage = errorData?.message || errorData?.errors?.[0]?.message
-        throw new Error(errorMessage || 'Submission failed')
+        const error = result?.errors?.[0]
+        const path = error?.data?.errors?.[0]?.path
+        const detail =
+          path === 'brandId'
+            ? t('quoteRequest.brandUnavailable')
+            : path === 'productId'
+              ? t('quoteRequest.productUnavailable')
+              : error?.message || result?.message
+        setToast({
+          type: 'error',
+          message: t('toast.error'),
+          detail:
+            response.status >= 400 && response.status < 500 && typeof detail === 'string'
+              ? detail
+              : t('toast.errorDetail'),
+        })
       }
-    } catch (error) {
-      setToast({
-        type: 'error',
-        message: t('toast.error'),
-        detail: error instanceof Error && error.message !== 'Submission failed'
-          ? error.message
-          : t('toast.errorDetail'),
-      })
+    } catch {
+      setToast({ type: 'error', message: t('toast.error'), detail: t('toast.errorDetail') })
     } finally {
+      pending.current = false
       setIsSubmitting(false)
     }
-  }
-
-  const handleRetry = () => {
-    if (lastSubmittedData) {
-      setFormData(lastSubmittedData)
-    }
-    setToast({ type: null, message: '' })
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -172,61 +209,34 @@ export function QuoteRequestForm({ productName, productSku, locale, onClose }: Q
     }
   }
 
-  const isFormValid = formData.name.trim() && formData.phone.trim() && consent
-
   return (
     <div className="p-6">
-      {/* Toast Notification */}
-      {toast.type && (
-        <div
-          className={`fixed top-4 right-4 z-[60] p-4 rounded-lg shadow-lg ${
-            toast.type === 'success' ? 'bg-success' : 'bg-error'
-          } text-white max-w-sm`}
-          role="alert"
-          aria-live="polite"
-        >
-          <div className="flex items-start gap-3">
-            {toast.type === 'success' ? (
-              <CheckCircleIcon className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
-            ) : (
-              <XCircleIcon className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
-            )}
-            <div className="flex-1">
-              <p className="font-medium">{toast.message}</p>
-              {toast.detail && <p className="text-sm opacity-90 mt-1">{toast.detail}</p>}
-              {toast.type === 'error' && (
-                <button
-                  onClick={handleRetry}
-                  className="text-sm underline mt-2 hover:no-underline"
-                >
-                  {t('toast.retry')}
-                </button>
-              )}
-            </div>
-            <button
-              onClick={() => setToast({ type: null, message: '' })}
-              className="flex-shrink-0 hover:opacity-80"
-              aria-label={tAria('dismiss')}
-            >
-              <XIcon className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Form Header */}
       <h2 id="modal-title" className="text-xl font-bold text-text mb-4">
         {t('quoteRequest.title')}
       </h2>
 
-      {/* Product Info (read-only) */}
-      <div className="bg-gray-50 rounded-lg p-4 mb-6">
-        <p className="text-sm text-text-muted mb-1">{t('quoteRequest.product')}</p>
-        <p className="font-medium text-text">{productName}</p>
-        {productSku && <p className="text-sm text-primary mt-1">{productSku}</p>}
-      </div>
+      <dl className="mb-6 space-y-2 rounded-lg bg-gray-50 p-4 text-sm wrap-anywhere">
+        <div className="flex flex-wrap gap-x-1">
+          <dt className="text-text-muted">{t('quoteRequest.product')}:</dt>
+          <dd className="font-medium text-text">{productName}</dd>
+        </div>
+        {productSku && (
+          <div className="flex flex-wrap gap-x-1">
+            <dt className="text-text-muted">{tProducts('sku')}:</dt>
+            <dd className="font-medium text-text">{productSku}</dd>
+          </div>
+        )}
+        {quoteFormId !== undefined && (
+          <div className="flex flex-wrap gap-x-1">
+            <dt className="text-text-muted">{tProducts('brand')}:</dt>
+            <dd className="font-medium text-text">
+              {brand?.name ?? t('quoteRequest.brandUnknown')}
+            </dd>
+          </div>
+        )}
+      </dl>
 
-      {/* Form */}
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Name Field */}
         <div>
@@ -248,7 +258,7 @@ export function QuoteRequestForm({ productName, productSku, locale, onClose }: Q
             aria-describedby={errors.name ? 'name-error' : undefined}
           />
           {errors.name && (
-            <p id="name-error" className="text-error text-sm mt-1">
+            <p role="alert" id="name-error" className="text-error text-sm mt-1">
               {errors.name}
             </p>
           )}
@@ -274,7 +284,7 @@ export function QuoteRequestForm({ productName, productSku, locale, onClose }: Q
             aria-describedby={errors.phone ? 'phone-error' : undefined}
           />
           {errors.phone && (
-            <p id="phone-error" className="text-error text-sm mt-1">
+            <p role="alert" id="phone-error" className="text-error text-sm mt-1">
               {errors.phone}
             </p>
           )}
@@ -301,7 +311,7 @@ export function QuoteRequestForm({ productName, productSku, locale, onClose }: Q
             aria-describedby={errors.email ? 'email-error' : undefined}
           />
           {errors.email && (
-            <p id="email-error" className="text-error text-sm mt-1">
+            <p role="alert" id="email-error" className="text-error text-sm mt-1">
               {errors.email}
             </p>
           )}
@@ -347,7 +357,12 @@ export function QuoteRequestForm({ productName, productSku, locale, onClose }: Q
             id="consent"
             name="consent"
             checked={consent}
-            onChange={(e) => setConsent(e.target.checked)}
+            onChange={(e) => {
+              setConsent(e.target.checked)
+              setErrors((prev) => ({ ...prev, consent: undefined }))
+            }}
+            aria-invalid={!!errors.consent}
+            aria-describedby={errors.consent ? 'consent-error' : undefined}
             className="mt-1 h-4 w-4 shrink-0 accent-primary"
             aria-required="true"
           />
@@ -366,12 +381,17 @@ export function QuoteRequestForm({ productName, productSku, locale, onClose }: Q
           </label>
         </div>
 
+        {errors.consent && (
+          <p role="alert" id="consent-error" className="text-sm text-error">
+            {errors.consent}
+          </p>
+        )}
+
         {/* Submit Button */}
         <button
           type="submit"
-          disabled={!isFormValid || isSubmitting}
+          disabled={isSubmitting || toast.type === 'success'}
           className="w-full px-6 py-3 bg-accent text-gray-900 font-semibold rounded-lg hover:bg-accent/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          aria-disabled={!isFormValid || isSubmitting}
         >
           {isSubmitting ? (
             <>
@@ -382,125 +402,100 @@ export function QuoteRequestForm({ productName, productSku, locale, onClose }: Q
             t('quoteRequest.submit')
           )}
         </button>
+        {/* Toast Notification */}
+        {toast.type && (
+          <div
+            ref={toastRef}
+            className={`p-4 rounded-lg ${
+              toast.type === 'success' ? 'bg-success' : 'bg-error'
+            } text-white`}
+            role="alert"
+          >
+            <div className="flex items-start gap-3">
+              {toast.type === 'success' ? (
+                <CheckCircleIcon className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
+              ) : (
+                <XCircleIcon className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
+              )}
+              <div className="flex-1">
+                <p className="font-medium">{toast.message}</p>
+                {toast.detail && <p className="text-sm opacity-90 mt-1">{toast.detail}</p>}
+              </div>
+              <button
+                type="button"
+                onClick={() => setToast({ type: null, message: '' })}
+                className="flex-shrink-0 hover:opacity-80"
+                aria-label={tAria('dismiss')}
+              >
+                <XIcon className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+        )}
       </form>
     </div>
   )
 }
 
-// Modal wrapper component
-interface QuoteRequestModalProps {
-  isOpen: boolean
-  onClose: () => void
-  productName: string
-  productSku?: string
-  locale: string
-}
-
-export function QuoteRequestModal({
-  isOpen,
-  onClose,
-  productName,
-  productSku,
-  locale,
-}: QuoteRequestModalProps) {
+export function QuoteRequestModal(props: QuoteRequestModalProps) {
+  const { isOpen, onClose } = props
   const tAria = useTranslations('aria')
-  const modalRef = useRef<HTMLDivElement>(null)
-  const [mounted, setMounted] = useState(false)
+  const modalRef = useRef<HTMLDialogElement>(null)
 
-  // Handle client-side mounting for portal
   useEffect(() => {
-    setMounted(true)
-  }, [])
+    const dialog = modalRef.current
+    if (!isOpen || !dialog) return
 
-  // Handle escape key and body scroll lock
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-
-    if (isOpen) {
-      document.addEventListener('keydown', handleEscape)
-      document.body.style.overflow = 'hidden'
-    }
-
+    dialog.showModal()
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     return () => {
-      document.removeEventListener('keydown', handleEscape)
-      document.body.style.overflow = ''
-    }
-  }, [isOpen, onClose])
-
-  // Focus trap
-  useEffect(() => {
-    if (isOpen && modalRef.current) {
-      const focusableElements = modalRef.current.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      )
-      const firstElement = focusableElements[0]
-      const lastElement = focusableElements[focusableElements.length - 1]
-
-      const handleTab = (e: KeyboardEvent) => {
-        if (e.key !== 'Tab') return
-
-        if (e.shiftKey) {
-          if (document.activeElement === firstElement) {
-            e.preventDefault()
-            lastElement?.focus()
-          }
-        } else {
-          if (document.activeElement === lastElement) {
-            e.preventDefault()
-            firstElement?.focus()
-          }
-        }
-      }
-
-      document.addEventListener('keydown', handleTab)
-      firstElement?.focus()
-
-      return () => {
-        document.removeEventListener('keydown', handleTab)
-      }
+      dialog.close()
+      document.body.style.overflow = previousOverflow
     }
   }, [isOpen])
 
-  if (!isOpen || !mounted) return null
+  return (
+    <dialog
+      ref={modalRef}
+      aria-labelledby="modal-title"
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Tab') return
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop - click to close */}
-      <div
-        className="absolute inset-0 bg-black/50"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Modal */}
-      <div
-        ref={modalRef}
-        className="relative z-10 bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="modal-title"
-      >
-        {/* Close Button */}
+        const items = event.currentTarget.querySelectorAll<HTMLElement>(
+          'button:enabled, input:enabled, textarea:enabled, a[href]',
+        )
+        const first = items[0]
+        const last = items[items.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last?.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first?.focus()
+        }
+      }}
+      className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-lg bg-white shadow-xl backdrop:bg-black/50"
+    >
+      <div className="relative">
         <button
+          type="button"
+          autoFocus
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 z-10"
+          className="absolute right-2 top-2 grid size-10 place-items-center rounded-lg text-text-muted hover:text-text focus-visible:outline-2 focus-visible:outline-primary"
           aria-label={tAria('close')}
         >
-          <XIcon className="w-6 h-6" />
+          <XIcon className="size-6" />
         </button>
-
-        <QuoteRequestForm
-          productName={productName}
-          productSku={productSku}
-          locale={locale}
-          onClose={onClose}
-        />
+        <QuoteRequestForm {...props} />
       </div>
-    </div>,
-    document.body
+    </dialog>
   )
 }
-
-// QuoteRequestButton moved to ./QuoteRequestButton.tsx with dynamic import
