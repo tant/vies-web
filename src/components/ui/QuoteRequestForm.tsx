@@ -8,7 +8,7 @@ import { XIcon, CheckCircleIcon, XCircleIcon, LoadingSpinner } from '@/component
 export interface QuoteProduct {
   productId: number
   brand?: { id: number; name: string }
-  quoteFormId?: number | null
+  quoteFormId: number
   productName: string
   productSku?: string
   locale: string
@@ -132,34 +132,19 @@ function QuoteRequestForm({
     setIsSubmitting(true)
 
     try {
-      let formId = quoteFormId
-      if (formId === undefined) {
-        const formLookup = await fetch('/api/forms?where[title][equals]=Quote Request&limit=1')
-        if (!formLookup.ok) throw new Error()
-        const formLookupData = await formLookup.json()
-        formId = formLookupData.docs?.[0]?.id
-      }
-      if (!formId || !Number.isSafeInteger(formId) || formId < 1) throw new Error()
-
       const response = await fetch(`/api/form-submissions?locale=${encodeURIComponent(locale)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          form: formId,
+          form: quoteFormId,
           submissionData: [
             { field: 'name', value: formData.name },
             { field: 'phone', value: formData.phone },
             { field: 'email', value: formData.email || '' },
             { field: 'quantity', value: formData.quantity || '' },
             { field: 'note', value: formData.note || '' },
-            { field: 'productName', value: productName },
-            { field: 'productSku', value: productSku || '' },
-            ...(quoteFormId !== undefined
-              ? [{ field: 'productId', value: String(productId) }]
-              : []),
-            ...(quoteFormId !== undefined && brand
-              ? [{ field: 'brandId', value: String(brand.id) }]
-              : []),
+            { field: 'productId', value: String(productId) },
+            ...(brand ? [{ field: 'brandId', value: String(brand.id) }] : []),
           ],
         }),
       })
@@ -182,7 +167,9 @@ function QuoteRequestForm({
             ? t('quoteRequest.brandUnavailable')
             : path === 'productId'
               ? t('quoteRequest.productUnavailable')
-              : error?.message || result?.message
+              : path === 'form'
+                ? t('quoteRequest.unavailable')
+                : error?.message || result?.message
         setToast({
           type: 'error',
           message: t('toast.error'),
@@ -227,14 +214,12 @@ function QuoteRequestForm({
             <dd className="font-medium text-text">{productSku}</dd>
           </div>
         )}
-        {quoteFormId !== undefined && (
-          <div className="flex flex-wrap gap-x-1">
-            <dt className="text-text-muted">{tProducts('brand')}:</dt>
-            <dd className="font-medium text-text">
-              {brand?.name ?? t('quoteRequest.brandUnknown')}
-            </dd>
-          </div>
-        )}
+        <div className="flex flex-wrap gap-x-1">
+          <dt className="text-text-muted">{tProducts('brand')}:</dt>
+          <dd className="font-medium text-text">
+            {brand?.name ?? t('quoteRequest.brandUnknown')}
+          </dd>
+        </div>
       </dl>
 
       <form onSubmit={handleSubmit} className="space-y-4">

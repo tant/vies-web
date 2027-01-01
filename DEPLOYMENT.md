@@ -316,9 +316,9 @@ succeeds.
 - Chạy `pnpm migrate:status`, đối chiếu schema và dữ liệu với kiểm kê trước khi thử lại.
 - Nếu migration đã commit và cần quay lui, dùng backup đã kiểm cùng bản app tương thích.
 
-### Bật xác thực báo giá
+### Triển khai form báo giá
 
-1. Đối chiếu ID form **Quote Request**, nhãn trường, nội dung từng locale và template email trong CMS của môi trường đích. Đặt `QUOTE_REQUEST_FORM_ID` bằng ID đã xác nhận trên tiến trình chạy lệnh và app.
-2. Sau khi chạy migration schema, chạy `pnpm exec tsx scripts/updateQuoteForm.ts` để xem dữ liệu cần bổ sung. Tạm dừng chỉnh form trong CMS rồi chạy lại với `--apply`. Lệnh chỉ ghi danh sách trường khi có trường thiếu và giữ cấu hình email. Chạy lại chế độ xem để xác nhận không còn trường thiếu. Nếu form có email, thử mẫu với hãng có giá trị và hãng trống trên môi trường thử.
-3. Bật `QUOTE_VALIDATION_ENABLED=1` cùng bản client gửi `productId` và `brandId` qua `submissionData`. Trước khi phát hành client đó, để cờ tắt để form báo giá hiện tại tiếp tục gửi được. Khi bật, mọi submission của form báo giá đều cần `productId`.
-4. REST dùng `?locale=vi` hoặc `?locale=en`. GraphQL dùng đối số `locale` của mutation. ID gửi ở dạng chuỗi. Với sản phẩm không có hãng, bỏ cặp `brandId` hoặc gửi chuỗi rỗng. Server lưu tên, SKU và hãng theo dữ liệu đã xác minh, với fallback tên tiếng Việt.
+1. Trước khi phát hành lên production, xác nhận CMS có đúng một form mang tiêu đề **Quote Request**. App tự tìm form theo tiêu đề và bật bộ chọn hãng theo dữ liệu của sản phẩm.
+2. Khi container mới khởi tạo Payload, migration thêm `productId`, `brandId`, `brandName` còn thiếu vào form hiện có và giữ cấu hình email. Nếu migration báo trùng form hoặc trường xung đột, đối chiếu form trong CMS trước khi triển khai lại. Với database trống, lệnh seed tạo form cùng các trường này.
+3. REST dùng `?locale=vi` hoặc `?locale=en`. GraphQL dùng đối số `locale` của mutation. Gửi `productId` và `brandId` dưới dạng chuỗi trong `submissionData`. Với sản phẩm thiếu hãng, bỏ cặp `brandId` hoặc gửi chuỗi rỗng. Server lưu tên, SKU và hãng theo dữ liệu đã xác minh, với fallback tên tiếng Việt.
+4. Sau khi deploy, xác nhận bộ chọn hãng xuất hiện và kiểm một báo giá có hãng trong CMS. Nếu form dùng email thông báo, đối chiếu nội dung mẫu và email nhận được.
