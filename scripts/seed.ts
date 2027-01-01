@@ -152,7 +152,7 @@ export const seedData = async (
   const productsData = [
     // Lubrication products
     {
-      name: { vi: 'Mỡ bôi trơn đa dụng SKF LGMT 2', en: 'SKF LGMT 2 General Purpose Grease' },
+      name: { vi: 'Mỡ bôi trơn đa dụng LGMT 2', en: 'LGMT 2 General Purpose Grease' },
       slug: 'skf-lgmt-2',
       sku: 'LGMT 2',
       brand: 'skf',
@@ -170,7 +170,7 @@ export const seedData = async (
       image: '/images/products-new/lgmt-2-1.jpg',
     },
     {
-      name: { vi: 'Mỡ bôi trơn đa dụng SKF LGMT 3', en: 'SKF LGMT 3 General Purpose Grease' },
+      name: { vi: 'Mỡ bôi trơn đa dụng LGMT 3', en: 'LGMT 3 General Purpose Grease' },
       slug: 'skf-lgmt-3',
       sku: 'LGMT 3',
       brand: 'skf',
@@ -188,7 +188,7 @@ export const seedData = async (
       image: '/images/products-new/lgmt-3-1.jpg',
     },
     {
-      name: { vi: 'Mỡ chịu tải nặng SKF LGEP 2', en: 'SKF LGEP 2 High Load EP Grease' },
+      name: { vi: 'Mỡ chịu tải nặng LGEP 2', en: 'LGEP 2 High Load EP Grease' },
       slug: 'skf-lgep-2',
       sku: 'LGEP 2',
       brand: 'skf',
@@ -205,7 +205,7 @@ export const seedData = async (
       image: '/images/products-new/lgep-2-1.jpg',
     },
     {
-      name: { vi: 'Mỡ chống nước SKF LGNL 2', en: 'SKF LGNL 2 Water Resistant Grease' },
+      name: { vi: 'Mỡ chống nước LGNL 2', en: 'LGNL 2 Water Resistant Grease' },
       slug: 'skf-lgnl-2',
       sku: 'LGNL 2',
       brand: 'skf',
@@ -221,7 +221,7 @@ export const seedData = async (
       image: '/images/products-new/lgnl-2-1.jpg',
     },
     {
-      name: { vi: 'Bơm mỡ tự động SKF P253 Smart', en: 'SKF P253 Smart Lubrication Pump' },
+      name: { vi: 'Bơm mỡ tự động P253 Smart', en: 'P253 Smart Lubrication Pump' },
       slug: 'skf-p253-smart',
       sku: 'P253 Smart',
       brand: 'skf',
@@ -239,7 +239,7 @@ export const seedData = async (
     },
     // Maintenance tools
     {
-      name: { vi: 'Máy gia nhiệt cảm ứng SKF TMBH 1', en: 'SKF TMBH 1 Portable Induction Heater' },
+      name: { vi: 'Máy gia nhiệt cảm ứng TMBH 1', en: 'TMBH 1 Portable Induction Heater' },
       slug: 'skf-tmbh-1',
       sku: 'TMBH 1',
       brand: 'skf',
@@ -257,7 +257,7 @@ export const seedData = async (
       image: '/images/products-new/skf-tmbh-5-may-gia-nhiet-cam-tay-1.jpg',
     },
     {
-      name: { vi: 'Thiết bị gia nhiệt cảm ứng SKF TIH', en: 'SKF TIH Induction Heater' },
+      name: { vi: 'Thiết bị gia nhiệt cảm ứng TIH', en: 'TIH Induction Heater' },
       slug: 'skf-tih',
       sku: 'TIH',
       brand: 'skf',
@@ -273,7 +273,7 @@ export const seedData = async (
       image: '/images/products-new/skf-tih-thiet-bi-gia-nhiet-1.jpg',
     },
     {
-      name: { vi: 'Bộ cảo thủy lực SKF TMMA', en: 'SKF TMMA Hydraulic Puller' },
+      name: { vi: 'Bộ cảo thủy lực TMMA', en: 'TMMA Hydraulic Puller' },
       slug: 'skf-tmma',
       sku: 'TMMA',
       brand: 'skf',
@@ -289,7 +289,7 @@ export const seedData = async (
       image: '/images/products-new/skf-tmma-1.jpg',
     },
     {
-      name: { vi: 'Bộ dụng cụ lắp vòng bi SKF TMFT 36', en: 'SKF TMFT 36 Bearing Fitting Tool Kit' },
+      name: { vi: 'Bộ dụng cụ lắp vòng bi TMFT 36', en: 'TMFT 36 Bearing Fitting Tool Kit' },
       slug: 'skf-tmft-36',
       sku: 'TMFT 36',
       brand: 'skf',
@@ -307,7 +307,7 @@ export const seedData = async (
     },
     // Bearings
     {
-      name: { vi: 'Vòng bi cầu SKF', en: 'SKF Deep Groove Ball Bearings' },
+      name: { vi: 'Vòng bi cầu', en: 'Deep Groove Ball Bearings' },
       slug: 'vong-bi-cau-skf',
       sku: '6205-2RS',
       brand: 'skf',
@@ -329,7 +329,7 @@ export const seedData = async (
       ],
     },
     {
-      name: { vi: 'Vòng bi đũa trụ FAG', en: 'FAG Cylindrical Roller Bearings' },
+      name: { vi: 'Vòng bi đũa trụ', en: 'Cylindrical Roller Bearings' },
       slug: 'vong-bi-dua-fag',
       sku: 'NU206E',
       brand: 'fag',
@@ -346,7 +346,7 @@ export const seedData = async (
       image: '/images/products-new/vong-bi-tru-dua-fag-1.jpg',
     },
     {
-      name: { vi: 'Vòng bi tang trống SKF', en: 'SKF Spherical Roller Bearings' },
+      name: { vi: 'Vòng bi tang trống', en: 'Spherical Roller Bearings' },
       slug: 'vong-bi-tang-trong',
       sku: '22210E',
       brand: 'skf',
@@ -379,7 +379,7 @@ export const seedData = async (
       image: '/images/products-new/vong-bi-tiep-xuc-goc-1.jpg',
     },
     {
-      name: { vi: 'Vòng bi đũa trụ SKF', en: 'SKF Cylindrical Roller Bearings' },
+      name: { vi: 'Vòng bi đũa trụ', en: 'Cylindrical Roller Bearings' },
       slug: 'vong-bi-dua-skf',
       sku: 'NU208',
       brand: 'skf',
@@ -395,7 +395,7 @@ export const seedData = async (
       image: '/images/products-new/vong-bi-dua-1.jpg',
     },
     {
-      name: { vi: 'Vòng bi từ tính SKF', en: 'SKF Magnetic Bearings' },
+      name: { vi: 'Vòng bi từ tính', en: 'Magnetic Bearings' },
       slug: 'vong-bi-tu-tinh',
       sku: 'Magnetic Bearing',
       brand: 'skf',
@@ -413,7 +413,7 @@ export const seedData = async (
     },
     // Bearing housings
     {
-      name: { vi: 'Gối UC SKF', en: 'SKF UC Bearing Units' },
+      name: { vi: 'Gối UC', en: 'UC Bearing Units' },
       slug: 'goi-uc-skf',
       sku: 'UCP205',
       brand: 'skf',
@@ -431,7 +431,7 @@ export const seedData = async (
     },
     // Power transmission
     {
-      name: { vi: 'Đai đồng bộ Optibelt', en: 'Optibelt Timing Belts' },
+      name: { vi: 'Đai đồng bộ', en: 'Timing Belts' },
       slug: 'dai-dong-bo-optibelt',
       sku: 'Timing Belt',
       brand: 'optibelt',
@@ -447,7 +447,7 @@ export const seedData = async (
       image: '/images/products-new/dai-dong-bo-1.jpg',
     },
     {
-      name: { vi: 'Dây đai thang Bando', en: 'Bando V-Belts' },
+      name: { vi: 'Dây đai thang', en: 'V-Belts' },
       slug: 'dai-thang-bando',
       sku: 'V-Belt',
       brand: 'bando',
@@ -464,7 +464,7 @@ export const seedData = async (
       image: '/images/products-new/dai-thang-thuong-1.jpg',
     },
     {
-      name: { vi: 'Xích công nghiệp Tsubaki', en: 'Tsubaki Industrial Roller Chain' },
+      name: { vi: 'Xích công nghiệp', en: 'Industrial Roller Chain' },
       slug: 'xich-tsubaki',
       sku: 'RS Roller Chain',
       brand: 'tsubaki',
