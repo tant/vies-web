@@ -1,12 +1,11 @@
 import { expect, test, type APIRequestContext, type Locator, type Request } from '@playwright/test'
 
-// In Payload Admin on an isolated instance with QUOTE_VALIDATION_ENABLED=1, publish:
+// In Payload Admin on a seeded isolated instance, publish:
 // - phase4-many: "Ổ bi rãnh sâu", SKU 6205, brands NRF then SKF, two distinct media images, shared category with phase4-one
 // - phase4-one: one brand, SKF
 // - phase4-none: empty brands and SKU, name available in Vietnamese and English
-// Set QUOTE_REQUEST_FORM_ID to the fixture's configured form ID (defaults to 1 in these assertions).
 // Run with VIES_PHASE4_TEST_ORIGIN=http://localhost:<isolated-port> pnpm exec playwright test -c tests/phase4/playwright.config.ts
-// Chromium intercepts quote requests. Product and brand IDs are read from the fixture instance.
+// Chromium intercepts quote requests. Form, product and brand IDs are read from the fixture instance.
 const submissions = /\/api\/form-submissions\/?(?:\?.*)?$/
 const staleBrandError = 'Thương hiệu đã chọn không còn thuộc sản phẩm.'
 const contact = {
@@ -28,10 +27,20 @@ async function readId(request: APIRequestContext, collection: 'products' | 'bran
   return String(docs[0].id)
 }
 
-function submittedFields(request: Request) {
+async function readQuoteFormId(request: APIRequestContext) {
+  const response = await request.get('/api/forms', {
+    params: { 'where[title][equals]': 'Quote Request', depth: 0, limit: 2 },
+  })
+  expect(response.ok()).toBe(true)
+  const { docs } = await response.json()
+  expect(docs).toHaveLength(1)
+  return docs[0].id
+}
+
+function submittedFields(request: Request, formId: number) {
   expect(request.method()).toBe('POST')
   const { form, submissionData } = request.postDataJSON()
-  expect(form).toBe(Number(process.env.QUOTE_REQUEST_FORM_ID ?? 1))
+  expect(form).toBe(formId)
   return Object.fromEntries(
     (submissionData as { field: string; value: string | null }[]).map(({ field, value }) => [
       field,
@@ -96,6 +105,7 @@ test('defaults to NRF, keeps the gallery and URL, and retains a failed SKF quote
 
   const productId = await readId(request, 'products', 'phase4-many')
   const brandId = await readId(request, 'brands', 'skf')
+  const formId = await readQuoteFormId(request)
   let attempts = 0
   await page.route(submissions, (route) => {
     attempts += 1
@@ -121,7 +131,11 @@ test('defaults to NRF, keeps the gallery and URL, and retains a failed SKF quote
   await fillContact(dialog)
 
   const [response] = await Promise.all([page.waitForResponse(submissions), send.click()])
-  expect(submittedFields(response.request())).toMatchObject({ ...contact, productId, brandId })
+  expect(submittedFields(response.request(), formId)).toMatchObject({
+    ...contact,
+    productId,
+    brandId,
+  })
   await expect(dialog.getByRole('alert')).toContainText(staleBrandError)
   await expect(send).toBeEnabled()
   await expect(dialog).toContainText('Ổ bi rãnh sâu')
@@ -148,7 +162,7 @@ test('defaults to NRF, keeps the gallery and URL, and retains a failed SKF quote
   await page.route(submissions, (route) => route.fulfill({ status: 502, body: 'Bad gateway' }))
   await dialog.getByLabel('Ghi chú').fill('Đã cập nhật')
   const [retryResponse] = await Promise.all([page.waitForResponse(submissions), send.click()])
-  expect(submittedFields(retryResponse.request())).toMatchObject({
+  expect(submittedFields(retryResponse.request(), formId)).toMatchObject({
     ...contact,
     note: 'Đã cập nhật',
     productId,
@@ -226,6 +240,7 @@ for (const { prefix, width, emptyBrand, quote, unknownBrand, submit, success } o
     await expect.poll(horizontalOverflow).toBeLessThanOrEqual(0)
 
     const productId = await readId(request, 'products', 'phase4-none')
+    const formId = await readQuoteFormId(request)
     await page.route(submissions, (route) =>
       route.fulfill({ status: 201, json: { doc: { id: 1 }, message: 'Created' } }),
     )
@@ -239,7 +254,7 @@ for (const { prefix, width, emptyBrand, quote, unknownBrand, submit, success } o
       page.waitForResponse(submissions),
       dialog.getByRole('button', { name: submit }).click(),
     ])
-    const fields = submittedFields(response.request())
+    const fields = submittedFields(response.request(), formId)
     expect(fields).toMatchObject({ ...contact, productId })
     expect(fields.brandId ?? '').toBe('')
     await expect(dialog.getByRole('alert')).toContainText(success)

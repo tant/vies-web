@@ -1,6 +1,6 @@
 import { sql, type PostgresAdapter } from '@payloadcms/db-postgres'
 import { APIError, type CollectionBeforeValidateHook } from 'payload'
-import { parseQuoteId, quoteFormTitle } from '../quoteForm'
+import { findQuoteFormId, parseQuoteId, quoteFormTitle } from '../quoteForm'
 
 const snapshotFields = new Set(['productId', 'brandId', 'productName', 'productSku', 'brandName'])
 
@@ -16,26 +16,27 @@ export const validateQuoteSubmission: CollectionBeforeValidateHook = async ({
   if (operation !== 'create' || !data?.form) return data
 
   const formId = parseQuoteId(String(data.form))
-  if (!formId) return data
-  const configuredId = parseQuoteId(process.env.QUOTE_REQUEST_FORM_ID)
-  const form = await req.payload.findByID({
-    collection: 'forms',
-    id: formId,
-    depth: 0,
-    disableErrors: true,
-    overrideAccess: false,
-    req,
-  })
-  const active = process.env.QUOTE_VALIDATION_ENABLED === '1'
-  if (form?.title !== quoteFormTitle && !(active && formId === configuredId)) return data
-
+  if (!formId) invalid('form', 'Choose a valid form and try again.')
   const fields: { field: string; value: unknown }[] = Array.isArray(data.submissionData)
     ? data.submissionData
     : []
   const productIds = fields.filter(({ field }) => field === 'productId')
   const brandIds = fields.filter(({ field }) => field === 'brandId')
-  if (!active && !productIds.length && !brandIds.length) return data
-  if (!active || form?.title !== quoteFormTitle || formId !== configuredId) {
+
+  if (!productIds.length && !brandIds.length) {
+    const form = await req.payload.findByID({
+      collection: 'forms',
+      id: formId,
+      select: { title: true },
+      depth: 0,
+      disableErrors: true,
+      overrideAccess: false,
+      req,
+    })
+    if (form?.title !== quoteFormTitle) return data
+  }
+
+  if (formId !== (await findQuoteFormId(req.payload, req))) {
     invalid('form', 'The quote request form is unavailable.')
   }
 

@@ -29,36 +29,35 @@ export function QuoteRequestButton({ brands, ...product }: QuoteRequestButtonPro
 
   return (
     <div className="space-y-md">
-      {product.quoteFormId !== undefined &&
-        (brands.length > 0 ? (
-          <fieldset className="min-w-0">
-            <legend className="mb-2 text-sm font-medium text-text">
-              {t('chooseBrand', { count: brands.length })}
-            </legend>
-            <div className="grid max-w-md grid-cols-2 gap-2 sm:grid-cols-3">
-              {brands.map(({ id, name }) => (
-                <label
-                  key={id}
-                  className="flex min-w-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border px-2 py-3 text-sm wrap-anywhere hover:border-primary has-checked:border-primary has-checked:bg-primary/10 has-checked:text-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
-                >
-                  <input
-                    type="radio"
-                    name={radioGroup}
-                    value={id}
-                    checked={id === brand?.id}
-                    onChange={() => setSelectedId(id)}
-                    className="size-4 shrink-0 accent-primary"
-                  />
-                  <span className="min-w-0">{name}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ) : (
-          <p className="text-sm text-text-muted">
-            {t('brand')}: <span className="text-text">{t('brandUpdating')}</span>
-          </p>
-        ))}
+      {brands.length > 0 ? (
+        <fieldset className="min-w-0">
+          <legend className="mb-2 text-sm font-medium text-text">
+            {t('chooseBrand', { count: brands.length })}
+          </legend>
+          <div className="grid max-w-md grid-cols-2 gap-2 sm:grid-cols-3">
+            {brands.map(({ id, name }) => (
+              <label
+                key={id}
+                className="flex min-w-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border px-2 py-3 text-sm wrap-anywhere hover:border-primary has-checked:border-primary has-checked:bg-primary/10 has-checked:text-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
+              >
+                <input
+                  type="radio"
+                  name={radioGroup}
+                  value={id}
+                  checked={id === brand?.id}
+                  onChange={() => setSelectedId(id)}
+                  className="size-4 shrink-0 accent-primary"
+                />
+                <span className="min-w-0">{name}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : (
+        <p className="text-sm text-text-muted">
+          {t('brand')}: <span className="text-text">{t('brandUpdating')}</span>
+        </p>
+      )}
 
       <button
         ref={buttonRef}

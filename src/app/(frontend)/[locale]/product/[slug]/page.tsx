@@ -4,7 +4,7 @@ import { getPayload } from 'payload'
 import { getTranslations } from 'next-intl/server'
 import type { Metadata } from 'next'
 import config from '@/payload.config'
-import { parseQuoteId } from '@/lib/payload/quoteForm'
+import { findQuoteFormId } from '@/lib/payload/quoteForm'
 import { getPrimaryProductBrand } from '@/lib/payload/getPrimaryProductBrand'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { ProductCard } from '@/components/ui/ProductCard'
@@ -91,6 +91,7 @@ export default async function ProductDetailPage({ params }: Props) {
   const { locale, slug } = await params
   const payload = await getPayload({ config: await config })
   const t = await getTranslations({ locale, namespace: 'products' })
+  const tForms = await getTranslations({ locale, namespace: 'forms' })
   const tNav = await getTranslations({ locale, namespace: 'nav' })
   const tSpec = await getTranslations({ locale, namespace: 'spec' })
 
@@ -115,10 +116,7 @@ export default async function ProductDetailPage({ params }: Props) {
     .filter((brand): brand is Brand => typeof brand === 'object' && brand !== null)
     .map(({ id, name }) => ({ id, name }))
   const brand = getPrimaryProductBrand(product.brand)
-  const quoteFormId =
-    process.env.QUOTE_VALIDATION_ENABLED === '1'
-      ? parseQuoteId(process.env.QUOTE_REQUEST_FORM_ID) ?? null
-      : undefined
+  const quoteFormId = await findQuoteFormId(payload)
 
   // Extract categories data
   const categories = (product.categories ?? [])
@@ -232,27 +230,19 @@ export default async function ProductDetailPage({ params }: Props) {
                 </div>
               )}
 
-              {quoteFormId === undefined && brand && (
-                <p className="text-sm text-text-muted">
-                  {t('brand')}:{' '}
-                  <Link
-                    href={`/${locale}/products?brand=${brand.slug}`}
-                    className="font-medium text-primary hover:underline"
-                  >
-                    {brand.name}
-                  </Link>
-                </p>
+              {quoteFormId === undefined ? (
+                <p className="text-sm text-text-muted">{tForms('quoteRequest.unavailable')}</p>
+              ) : (
+                <QuoteRequestButton
+                  key={product.id}
+                  productId={product.id}
+                  productName={product.name}
+                  productSku={product.sku ?? undefined}
+                  brands={brands}
+                  locale={locale}
+                  quoteFormId={quoteFormId}
+                />
               )}
-
-              <QuoteRequestButton
-                key={product.id}
-                productId={product.id}
-                productName={product.name}
-                productSku={product.sku ?? undefined}
-                brands={brands}
-                locale={locale}
-                quoteFormId={quoteFormId}
-              />
             </div>
           </div>
 

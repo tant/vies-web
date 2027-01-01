@@ -160,6 +160,7 @@
       "emailPlaceholder": "example@email.com",
       "product": "Product",
       "brandUnknown": "Not specified",
+      "unavailable": "Quote requests are temporarily unavailable.",
       "productUnavailable": "This product is no longer available. Refresh and try again.",
       "brandUnavailable": "This brand is unavailable for this product. Refresh and choose again.",
       "quantity": "Quantity",

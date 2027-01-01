@@ -160,6 +160,7 @@
       "emailPlaceholder": "example@email.com",
       "product": "Sản phẩm",
       "brandUnknown": "Chưa xác định",
+      "unavailable": "Yêu cầu báo giá tạm thời không khả dụng.",
       "productUnavailable": "Sản phẩm này không còn khả dụng. Vui lòng tải lại trang.",
       "brandUnavailable": "Thương hiệu này không còn thuộc sản phẩm. Vui lòng tải lại trang và chọn lại.",
       "quantity": "Số lượng",

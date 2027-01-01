@@ -19,7 +19,10 @@ vi.mock('next-intl/server', () => ({
 vi.mock('@/components/ui/Breadcrumb', () => ({ Breadcrumb: () => null }))
 vi.mock('@/components/ui/SearchBar', () => ({ SearchBar: () => null }))
 vi.mock('@/components/ui/BrandLogoBar', () => ({ BrandLogoBar: () => null }))
-vi.mock('@/components/ui/QuoteRequestButton', () => ({ QuoteRequestButton: () => null }))
+vi.mock('@/components/ui/QuoteRequestButton', () => ({
+  QuoteRequestButton: ({ quoteFormId }: { quoteFormId: number }) =>
+    createElement('div', { 'data-quote-form': quoteFormId }),
+}))
 vi.mock('@/components/ui/MobileStickyBar', () => ({ MobileStickyBar: () => null }))
 vi.mock('@/components/product/ProductGallery', () => ({ ProductGallery: () => null }))
 vi.mock('@/i18n/navigation', async () => ({ Link: (await import('next/link')).default }))
@@ -50,7 +53,6 @@ vi.mock('@/app/(frontend)/[locale]/products/ProductsPageClient', () => ({
     ),
 }))
 
-const quoteFormId = 1
 const message = {
   root: {
     type: 'root',
@@ -90,6 +92,7 @@ describe.skipIf(process.env.VIES_TEST_PHASE_3_PG !== '1')(
     let selected: number
     let unrelated: number
     let contactFormId: number
+    let quoteFormId: number
     const sendEmail = vi.fn(async (_email: Parameters<Payload['sendEmail']>[0]) => ({}))
 
     beforeAll(async () => {
@@ -98,8 +101,8 @@ describe.skipIf(process.env.VIES_TEST_PHASE_3_PG !== '1')(
       vi.stubEnv('DATABASE_URL', connectionString)
       vi.stubEnv('VIES_PRODUCT_MERGE_MANIFEST', undefined)
       vi.stubEnv('PAYLOAD_SECRET', 'phase-3-isolated-test-secret')
-      vi.stubEnv('QUOTE_REQUEST_FORM_ID', String(quoteFormId))
-      vi.stubEnv('QUOTE_VALIDATION_ENABLED', '1')
+      vi.stubEnv('QUOTE_REQUEST_FORM_ID', undefined)
+      vi.stubEnv('QUOTE_VALIDATION_ENABLED', undefined)
 
       const { default: config } = await import('@/payload.config')
       const sanitized = await config
@@ -115,6 +118,16 @@ describe.skipIf(process.env.VIES_TEST_PHASE_3_PG !== '1')(
       }
       payload = await getPayload({ config: sanitized })
       vi.spyOn(payload, 'sendEmail').mockImplementation(sendEmail)
+
+      const contact = await payload.create({
+        collection: 'forms',
+        data: {
+          title: 'Contact Form',
+          confirmationMessage: message,
+          fields: [{ blockType: 'text', name: 'name', label: 'Name' }],
+        },
+      })
+      contactFormId = contact.id
 
       const quote = await payload.create({
         collection: 'forms',
@@ -137,16 +150,7 @@ describe.skipIf(process.env.VIES_TEST_PHASE_3_PG !== '1')(
           ],
         },
       })
-      expect(quote.id).toBe(quoteFormId)
-      const contact = await payload.create({
-        collection: 'forms',
-        data: {
-          title: 'Contact Form',
-          confirmationMessage: message,
-          fields: [{ blockType: 'text', name: 'name', label: 'Name' }],
-        },
-      })
-      contactFormId = contact.id
+      quoteFormId = quote.id
 
       const first = await payload.create({
         collection: 'brands',
@@ -224,7 +228,7 @@ describe.skipIf(process.env.VIES_TEST_PHASE_3_PG !== '1')(
     }, 20_000)
 
     async function submit(
-      form: number,
+      form: number | string,
       fields: Record<string, string>,
       extra: NonNullable<FormSubmission['submissionData']> = [],
     ) {
@@ -488,7 +492,17 @@ describe.skipIf(process.env.VIES_TEST_PHASE_3_PG !== '1')(
       }
     })
 
-    it('persists the selected second brand and server-derived snapshots through REST', async () => {
+    it('finds the current quote form by title on both product locales without either environment variable', async () => {
+      const { default: detail } = await import('@/app/(frontend)/[locale]/product/[slug]/page')
+      for (const locale of ['vi', 'en']) {
+        const html = renderToStaticMarkup(
+          await detail({ params: Promise.resolve({ locale, slug: branded.slug }) }),
+        )
+        expect(html).toContain(`data-quote-form="${quoteFormId}"`)
+      }
+    })
+
+    it('persists the selected second brand and server-derived snapshots through REST without either environment variable', async () => {
       sendEmail.mockClear()
       const response = await submit(quoteFormId, {
         ...quoteFixture,
@@ -672,48 +686,79 @@ describe.skipIf(process.env.VIES_TEST_PHASE_3_PG !== '1')(
       )
     })
 
-    it('fails closed when active quote validation has no approved form ID', async () => {
-      vi.stubEnv('QUOTE_REQUEST_FORM_ID', undefined)
-      try {
-        const before = await submissionCount()
-        sendEmail.mockClear()
-        const response = await submit(quoteFormId, {
-          ...quoteFixture,
-          productId: String(branded.id),
-          brandId: String(selected),
-        })
-        expect(response.status).toBe(400)
-        const { errors } = await response.json()
-        expect(errors[0].message).toMatch(/form is unavailable/i)
-        expect(await submissionCount()).toEqual(before)
-        expect(sendEmail).not.toHaveBeenCalled()
-      } finally {
-        vi.stubEnv('QUOTE_REQUEST_FORM_ID', String(quoteFormId))
-      }
+    it.each(['duplicate', 'renamed'] as const)(
+      'fails closed with a %s quote form',
+      async (state) => {
+        const duplicate =
+          state === 'duplicate'
+            ? await payload!.create({
+                collection: 'forms',
+                data: { title: 'Quote Request', confirmationMessage: message },
+              })
+            : undefined
+        if (!duplicate) {
+          await payload!.update({
+            collection: 'forms',
+            id: quoteFormId,
+            data: { title: 'Renamed Quote Request' },
+          })
+        }
+        try {
+          const { default: detail } = await import('@/app/(frontend)/[locale]/product/[slug]/page')
+          const html = renderToStaticMarkup(
+            await detail({ params: Promise.resolve({ locale: 'vi', slug: branded.slug }) }),
+          )
+          expect(html).toContain('quoteRequest.unavailable')
+          expect(html).not.toContain('data-quote-form')
+
+          const before = await submissionCount()
+          sendEmail.mockClear()
+          const response = await submit(quoteFormId, {
+            ...quoteFixture,
+            productId: String(branded.id),
+            brandId: String(selected),
+          })
+          expect(response.status).toBe(400)
+          const { errors } = await response.json()
+          expect(errors[0].message).toMatch(/form is unavailable/i)
+          expect(await submissionCount()).toEqual(before)
+          expect(sendEmail).not.toHaveBeenCalled()
+        } finally {
+          if (duplicate) await payload!.delete({ collection: 'forms', id: duplicate.id })
+          else
+            await payload!.update({
+              collection: 'forms',
+              id: quoteFormId,
+              data: { title: 'Quote Request' },
+            })
+        }
+      },
+    )
+
+    it('rejects old quotes without productId and rejects sending a quote to Contact', async () => {
+      const before = await submissionCount()
+      sendEmail.mockClear()
+      expect((await submit(quoteFormId, { name: quoteFixture.name })).status).toBe(400)
+      expect(
+        (
+          await submit(contactFormId, {
+            ...quoteFixture,
+            productId: String(branded.id),
+            brandId: String(selected),
+          })
+        ).status,
+      ).toBe(400)
+      expect(await submissionCount()).toEqual(before)
+      expect(sendEmail).not.toHaveBeenCalled()
     })
 
-    it('preserves legacy submissions during staged rollout and rejects the old shape after activation', async () => {
-      vi.stubEnv('QUOTE_VALIDATION_ENABLED', undefined)
-      try {
-        const legacy = {
-          name: quoteFixture.name,
-          phone: quoteFixture.phone,
-          productName: 'Legacy name',
-          productSku: 'Old SKU',
-        }
-        const created = await submit(quoteFormId, legacy)
-        expect(created.status).toBe(201)
-        const { doc } = await created.json()
-        expect(
-          (await submit(quoteFormId, { ...legacy, productId: String(branded.id) })).status,
-        ).toBe(400)
-
-        vi.stubEnv('QUOTE_VALIDATION_ENABLED', '1')
-        expect((await submit(quoteFormId, legacy)).status).toBe(400)
-        expect(await savedFields(doc.id)).toEqual(legacy)
-      } finally {
-        vi.stubEnv('QUOTE_VALIDATION_ENABLED', '1')
-      }
+    it('rejects a noncanonical form ID before Payload coerces it', async () => {
+      const before = await submissionCount()
+      sendEmail.mockClear()
+      const response = await submit(`0${quoteFormId}`, { name: quoteFixture.name })
+      expect(response.status).toBe(400)
+      expect(await submissionCount()).toEqual(before)
+      expect(sendEmail).not.toHaveBeenCalled()
     })
 
     it.each(['remove membership', 'unpublish', 'delete'] as const)(
